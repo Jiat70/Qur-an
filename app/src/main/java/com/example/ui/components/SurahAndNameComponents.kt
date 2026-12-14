@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.DivineName
 import com.example.data.LunarMansionInfo
 import com.example.data.LunarMansionsCatalog
+import com.example.data.QuranRepository
 import com.example.data.SurahInfo
 import com.example.data.SurahTextState
 import com.example.domain.CycleSlice
@@ -137,15 +138,29 @@ fun SurahMovementCard(
       ) {
         Column(modifier = Modifier.weight(1f)) {
           Text(
-            text = surah.transliteration,
+            text = strings.surahHeaderTitle(surah),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
           )
           Text(
-            text = "${surah.englishName} (${if (surah.isMakki) "Makki" else "Madani"})",
+            text = strings.surahHeaderSubtitle(surah),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
+          Spacer(modifier = Modifier.height(6.dp))
+          Surface(
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            shape = RoundedCornerShape(8.dp),
+          ) {
+            Text(
+              text = "${strings.surahValueLabel}: ${surah.surahValue}",
+              fontFamily = JetBrainsMonoFontFamily,
+              fontWeight = FontWeight.Bold,
+              fontSize = 12.sp,
+              color = MaterialTheme.colorScheme.secondary,
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            )
+          }
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
           Text(
@@ -162,13 +177,13 @@ fun SurahMovementCard(
 
       TimeWindowAndCountdownGrid(
         startLabel = strings.startTimeLabel,
-        startValue = if (isYearly) TimeFormatting.formatShortDateTime(slice.startTimeMillis, zoneId)
-        else TimeFormatting.formatTime(slice.startTimeMillis, zoneId),
+        startValue = if (isYearly) TimeFormatting.formatShortDateTime(slice.startTimeMillis, zoneId, strings.languageCode)
+        else TimeFormatting.formatTime(slice.startTimeMillis, zoneId, strings.languageCode),
         endLabel = strings.endTimeLabel,
-        endValue = if (isYearly) TimeFormatting.formatShortDateTime(slice.endTimeMillis, zoneId)
-        else TimeFormatting.formatTime(slice.endTimeMillis, zoneId),
+        endValue = if (isYearly) TimeFormatting.formatShortDateTime(slice.endTimeMillis, zoneId, strings.languageCode)
+        else TimeFormatting.formatTime(slice.endTimeMillis, zoneId, strings.languageCode),
         countdownLabel = strings.countdownLabel,
-        countdownValue = TimeFormatting.formatCountdown(remaining),
+        countdownValue = TimeFormatting.formatCountdown(remaining, strings.dayShort),
       )
 
       Spacer(modifier = Modifier.height(8.dp))
@@ -342,7 +357,12 @@ fun SurahArabicReaderBody(
             verticalArrangement = Arrangement.spacedBy(12.dp),
           ) {
             textState.ayahs.forEach { ayah ->
-              val ayahDisplay = "${ayah.arabicText}  ﴿${TimeFormatting.toArabicIndicDigits(ayah.numberInSurah)}﴾"
+              val cleanAyahText = QuranRepository.stripLeadingBismillahIfNeeded(
+                surahNumber = surah.number,
+                numberInSurah = ayah.numberInSurah,
+                rawText = ayah.arabicText,
+              )
+              val ayahDisplay = "$cleanAyahText  ﴿${TimeFormatting.toArabicIndicDigits(ayah.numberInSurah)}﴾"
               Text(
                 text = ayahDisplay,
                 fontFamily = AmiriFontFamily,
@@ -423,12 +443,12 @@ fun DivineNameMovementCard(
       ) {
         Column(modifier = Modifier.weight(1f)) {
           Text(
-            text = name.transliteration,
+            text = strings.divineNameHeadline(name),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
           )
           Text(
-            text = name.meaningEn,
+            text = strings.divineNameSubline(name),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -498,13 +518,13 @@ fun DivineNameMovementCard(
 
       TimeWindowAndCountdownGrid(
         startLabel = strings.startTimeLabel,
-        startValue = if (isYearly) TimeFormatting.formatShortDateTime(slice.startTimeMillis, zoneId)
-        else TimeFormatting.formatTime(slice.startTimeMillis, zoneId),
+        startValue = if (isYearly) TimeFormatting.formatShortDateTime(slice.startTimeMillis, zoneId, strings.languageCode)
+        else TimeFormatting.formatTime(slice.startTimeMillis, zoneId, strings.languageCode),
         endLabel = strings.endTimeLabel,
-        endValue = if (isYearly) TimeFormatting.formatShortDateTime(slice.endTimeMillis, zoneId)
-        else TimeFormatting.formatTime(slice.endTimeMillis, zoneId),
+        endValue = if (isYearly) TimeFormatting.formatShortDateTime(slice.endTimeMillis, zoneId, strings.languageCode)
+        else TimeFormatting.formatTime(slice.endTimeMillis, zoneId, strings.languageCode),
         countdownLabel = strings.countdownLabel,
-        countdownValue = TimeFormatting.formatCountdown(remaining),
+        countdownValue = TimeFormatting.formatCountdown(remaining, strings.dayShort),
       )
 
       Spacer(modifier = Modifier.height(8.dp))
@@ -560,12 +580,13 @@ fun PlanetaryRulerCard(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-              text = "${timing.dayRuler.symbol} ${timing.dayRuler.englishName}",
+              text = "${timing.dayRuler.symbol} ${strings.planetName(timing.dayRuler)}",
               style = MaterialTheme.typography.titleLarge,
               color = MaterialTheme.colorScheme.primary,
             )
+            val dayElement = strings.elementName(timing.dayRuler.element)
             Text(
-              text = "${timing.dayRuler.arabicName} • ${timing.dayRuler.element}",
+              text = if (strings.languageCode == "ar") dayElement else "${timing.dayRuler.arabicName} • $dayElement",
               fontFamily = AmiriFontFamily,
               fontSize = 15.sp,
               color = MaterialTheme.colorScheme.onSurface,
@@ -596,12 +617,14 @@ fun PlanetaryRulerCard(
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-              text = "${timing.currentHour.planet.symbol} ${timing.currentHour.planet.englishName}",
+              text = "${timing.currentHour.planet.symbol} ${strings.planetName(timing.currentHour.planet)}",
               style = MaterialTheme.typography.titleLarge,
               color = MaterialTheme.colorScheme.primary,
             )
+            val hourScope = if (timing.currentHour.isDayHour) strings.dayHourLabel else strings.nightHourLabel
             Text(
-              text = "${timing.currentHour.planet.arabicName} • #${timing.currentHour.hourNumber}/24",
+              text = if (strings.languageCode == "ar") "$hourScope • #${timing.currentHour.hourNumber}/24"
+              else "${timing.currentHour.planet.arabicName} • #${timing.currentHour.hourNumber}/24",
               fontFamily = AmiriFontFamily,
               fontSize = 15.sp,
               color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -617,12 +640,12 @@ fun PlanetaryRulerCard(
         horizontalArrangement = Arrangement.SpaceBetween,
       ) {
         Text(
-          text = "☀ ${strings.sunriseLabel}: ${TimeFormatting.formatTime(timing.sunriseMillis, zoneId)}",
+          text = "☀ ${strings.sunriseLabel}: ${TimeFormatting.formatTime(timing.sunriseMillis, zoneId, strings.languageCode)}",
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-          text = "🌇 ${strings.sunsetLabel}: ${TimeFormatting.formatTime(timing.sunsetMillis, zoneId)}",
+          text = "🌇 ${strings.sunsetLabel}: ${TimeFormatting.formatTime(timing.sunsetMillis, zoneId, strings.languageCode)}",
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -632,11 +655,11 @@ fun PlanetaryRulerCard(
 
       TimeWindowAndCountdownGrid(
         startLabel = strings.startTimeLabel,
-        startValue = TimeFormatting.formatTime(timing.currentHour.startTimeMillis, zoneId),
+        startValue = TimeFormatting.formatTime(timing.currentHour.startTimeMillis, zoneId, strings.languageCode),
         endLabel = strings.endTimeLabel,
-        endValue = TimeFormatting.formatTime(timing.currentHour.endTimeMillis, zoneId),
+        endValue = TimeFormatting.formatTime(timing.currentHour.endTimeMillis, zoneId, strings.languageCode),
         countdownLabel = strings.countdownLabel,
-        countdownValue = TimeFormatting.formatCountdown(hourRemaining),
+        countdownValue = TimeFormatting.formatCountdown(hourRemaining, strings.dayShort),
       )
 
       Spacer(modifier = Modifier.height(8.dp))
@@ -705,12 +728,12 @@ fun SiderealMansionCard(
       ) {
         Column(modifier = Modifier.weight(1f)) {
           Text(
-            text = mansion.transliteration,
+            text = strings.mansionHeadline(mansion),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
           )
           Text(
-            text = "${mansion.englishTitle} • ${mansion.siderealSign} (${mansion.element})",
+            text = strings.mansionSubline(mansion),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -738,13 +761,13 @@ fun SiderealMansionCard(
           color = MaterialTheme.colorScheme.primary,
         )
         Text(
-          text = "${strings.illuminationLabel}: ${moonState.illuminationPercent}% ${if (moonState.isWaxing) "Waxing" else "Waning"}",
+          text = "${strings.illuminationLabel}: ${moonState.illuminationPercent}% ${if (moonState.isWaxing) strings.waxingLabel else strings.waningLabel}",
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
       Text(
-        text = "${strings.ayanamsaLabel}: ${TimeFormatting.formatDegreeMin(moonState.lahiriAyanamsaDeg)} • Span ${TimeFormatting.formatDegreeMin(mansion.startDegree)}–${TimeFormatting.formatDegreeMin(mansion.endDegree)}",
+        text = "${strings.ayanamsaLabel}: ${TimeFormatting.formatDegreeMin(moonState.lahiriAyanamsaDeg)} • ${strings.spanLabel} ${TimeFormatting.formatDegreeMin(mansion.startDegree)}–${TimeFormatting.formatDegreeMin(mansion.endDegree)}",
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -753,11 +776,11 @@ fun SiderealMansionCard(
 
       TimeWindowAndCountdownGrid(
         startLabel = strings.startTimeLabel,
-        startValue = TimeFormatting.formatShortDateTime(moonState.estimatedStartMillis, zoneId),
+        startValue = TimeFormatting.formatShortDateTime(moonState.estimatedStartMillis, zoneId, strings.languageCode),
         endLabel = strings.endTimeLabel,
-        endValue = TimeFormatting.formatShortDateTime(moonState.estimatedEndMillis, zoneId),
+        endValue = TimeFormatting.formatShortDateTime(moonState.estimatedEndMillis, zoneId, strings.languageCode),
         countdownLabel = strings.countdownLabel,
-        countdownValue = TimeFormatting.formatCountdown(remaining),
+        countdownValue = TimeFormatting.formatCountdown(remaining, strings.dayShort),
       )
 
       Spacer(modifier = Modifier.height(8.dp))
@@ -829,12 +852,12 @@ fun SiderealMansionCard(
               ) {
                 Column(modifier = Modifier.weight(1f)) {
                   Text(
-                    text = "${item.index}. ${item.transliteration} (${item.siderealSign})",
+                    text = "${item.index}. ${strings.mansionHeadline(item)} (${strings.zodiacSignName(item.siderealSign)})",
                     style = MaterialTheme.typography.titleMedium,
                     color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                   )
                   Text(
-                    text = "${TimeFormatting.formatDegreeMin(item.startDegree)} – ${TimeFormatting.formatDegreeMin(item.endDegree)} • ${item.element} • ${item.traditionalNote}",
+                    text = "${TimeFormatting.formatDegreeMin(item.startDegree)} – ${TimeFormatting.formatDegreeMin(item.endDegree)} • ${strings.elementName(item.element)} • ${strings.mansionNote(item)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )

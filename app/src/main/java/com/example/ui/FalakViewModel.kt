@@ -60,9 +60,10 @@ data class FalakUiState(
   val yearlyNameWindows: List<Pair<Long, Long>>,
   val surahTextStates: Map<Int, SurahTextState> = emptyMap(),
   val customAbjadInput: String = "رفيع درجة ودود",
-  val customAbjadResult: AbjadResult = AbjadCalculator.calculate("رفيع درجة ودود"),
+  val customAbjadResult: AbjadResult = AbjadCalculator.calculate("رفيع درجة ودود", includeAl = true),
   val isDetectingLocation: Boolean = false,
   val locationPermissionDenied: Boolean = false,
+  val prefsLoaded: Boolean = false,
 )
 
 class FalakViewModel(application: Application) : AndroidViewModel(application) {
@@ -94,10 +95,12 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
   private var cachedYearlyNameWindows: List<Pair<Long, Long>> = emptyList()
   private var isDetectingLocationFlag = false
   private var locationPermissionDeniedFlag = false
+  private var prefsLoadedFlag = false
 
   init {
     viewModelScope.launch {
       prefsRepo.settingsFlow.collect { settings ->
+        prefsLoadedFlag = true
         cachedSettings = settings
         cachedLocation = if (settings.latitude != null && settings.longitude != null && settings.timeZoneId != null) {
           CityLocation(
@@ -150,7 +153,7 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
     instantMillis: Long,
     existingTextStates: Map<Int, SurahTextState> = emptyMap(),
     customInput: String = "رفيع درجة ودود",
-    customResult: AbjadResult = AbjadCalculator.calculate("رفيع درجة ودود"),
+    customResult: AbjadResult = AbjadCalculator.calculate("رفيع درجة ودود", includeAl = true),
   ): FalakUiState {
     val zoneId = runCatching { ZoneId.of(location.timeZoneId) }.getOrElse { ZoneId.systemDefault() }
     val planetary = AstronomyEngine.computePlanetaryTiming(
@@ -239,18 +242,19 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
       customAbjadResult = customResult,
       isDetectingLocation = isDetectingLocationFlag,
       locationPermissionDenied = locationPermissionDeniedFlag,
+      prefsLoaded = prefsLoadedFlag,
     )
   }
 
   fun hasLocationPermission(): Boolean = locationDetector.hasLocationPermission()
 
-  fun detectLocationNow() {
+  fun detectLocationNow(allowNetworkFallbackIfNoPermission: Boolean = true) {
     if (isDetectingLocationFlag) return
     viewModelScope.launch {
       isDetectingLocationFlag = true
-      locationPermissionDeniedFlag = false
+      locationPermissionDeniedFlag = !locationDetector.hasLocationPermission()
       refreshNow()
-      when (val result = locationDetector.detectCurrentLocation()) {
+      when (val result = locationDetector.detectCurrentLocation(allowNetworkFallbackIfNoPermission)) {
         is LocationDetectionResult.Success -> {
           prefsRepo.setAutoDetectedLocation(result.location)
         }
@@ -267,17 +271,8 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
   }
 
   fun onLocationPermissionResult(granted: Boolean) {
-    if (granted) {
-      locationPermissionDeniedFlag = false
-      detectLocationNow()
-    } else {
-      locationPermissionDeniedFlag = true
-      viewModelScope.launch {
-        val tzFallback = WorldLocationsCatalog.findByTimeZone(ZoneId.systemDefault().id)
-        prefsRepo.setAutoDetectedLocation(tzFallback)
-      }
-      refreshNow()
-    }
+    locationPermissionDeniedFlag = !granted
+    detectLocationNow(allowNetworkFallbackIfNoPermission = true)
   }
 
   fun setLanguage(code: String) {
@@ -325,7 +320,7 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
   }
 
   fun updateCustomAbjadInput(input: String) {
-    val result = AbjadCalculator.calculate(input)
+    val result = AbjadCalculator.calculate(input, includeAl = true)
     _uiState.update { it.copy(customAbjadInput = input, customAbjadResult = result) }
   }
 }

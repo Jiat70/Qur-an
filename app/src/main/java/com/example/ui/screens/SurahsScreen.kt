@@ -72,12 +72,16 @@ fun SurahsScreen(
       it.number.toString() == q ||
         it.transliteration.lowercase().contains(q) ||
         it.englishName.lowercase().contains(q) ||
-        it.arabicName.contains(q)
+        it.arabicName.contains(q) ||
+        it.surahValue.toString().contains(q)
     }
   }
 
   val dailyOrigin = "☀ ${strings.sunriseLabel} → ${strings.sunriseLabel}"
-  val yearlyOrigin = "☾ 1 Al-Muharram ${state.hijriYearBounds.hijriYear} AH (${state.hijriYearBounds.startDate})"
+  val yearlyOrigin = strings.yearlyOriginLabel(
+    state.hijriYearBounds.hijriYear,
+    state.hijriYearBounds.startDate.toString(),
+  )
 
   Column(
     modifier = modifier.fillMaxWidth(),
@@ -205,18 +209,19 @@ fun SurahsScreen(
                     ) {
                       Column(modifier = Modifier.weight(1f)) {
                         Text(
-                          text = "${surah.number}. ${surah.transliteration} • ${surah.englishName}",
+                          text = if (strings.languageCode == "ar") "${surah.number}. سورة ${surah.arabicName}"
+                          else "${surah.number}. ${surah.transliteration} • ${surah.englishName}",
                           style = MaterialTheme.typography.titleMedium,
                           color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                          text = "${surah.ayahCount} ${strings.ayahsLabel} • ${if (surah.isMakki) "Makki" else "Madani"}",
+                          text = "${surah.ayahCount} ${strings.ayahsLabel} • ${strings.revelationLabel(surah.isMakki)} • ${strings.surahValueLabel}: ${surah.surahValue}",
                           style = MaterialTheme.typography.bodyMedium,
                           color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (dailyWin != null) {
                           Text(
-                            text = "Daily: ${TimeFormatting.formatTime(dailyWin.first, zoneId)} – ${TimeFormatting.formatTime(dailyWin.second, zoneId)}",
+                            text = "${strings.dailyLabel}: ${TimeFormatting.formatTime(dailyWin.first, zoneId, strings.languageCode)} – ${TimeFormatting.formatTime(dailyWin.second, zoneId, strings.languageCode)}",
                             fontFamily = JetBrainsMonoFontFamily,
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.secondary,
@@ -224,7 +229,7 @@ fun SurahsScreen(
                         }
                         if (yearlyWin != null) {
                           Text(
-                            text = "Yearly: ${TimeFormatting.formatShortDateTime(yearlyWin.first, zoneId)} – ${TimeFormatting.formatShortDateTime(yearlyWin.second, zoneId)}",
+                            text = "${strings.yearlyLabel}: ${TimeFormatting.formatShortDateTime(yearlyWin.first, zoneId, strings.languageCode)} – ${TimeFormatting.formatShortDateTime(yearlyWin.second, zoneId, strings.languageCode)}",
                             fontFamily = JetBrainsMonoFontFamily,
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

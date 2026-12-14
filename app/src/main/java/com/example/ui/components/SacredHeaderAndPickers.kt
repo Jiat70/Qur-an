@@ -154,7 +154,7 @@ fun SacredHeaderBanner(
       )
       Spacer(modifier = Modifier.height(6.dp))
       Text(
-        text = "Seaway technology (07065072691) seawayreal@gmail.com",
+        text = "Seaway technology (+2347065072691) seawayreal@gmail.com",
         style = MaterialTheme.typography.labelMedium,
         fontFamily = JetBrainsMonoFontFamily,
         fontSize = 11.5.sp,
@@ -262,9 +262,9 @@ fun UniversalControlBar(
       },
       label = {
         val label = if (isLiveMode) {
-          "${strings.liveNow} • ${TimeFormatting.formatTime(activeInstantMillis, zoneId)}"
+          "${strings.liveNow} • ${TimeFormatting.formatTime(activeInstantMillis, zoneId, strings.languageCode)}"
         } else {
-          TimeFormatting.formatShortDateTime(activeInstantMillis, zoneId)
+          TimeFormatting.formatShortDateTime(activeInstantMillis, zoneId, strings.languageCode)
         }
         Text(text = label, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp, maxLines = 1)
       },
@@ -284,7 +284,7 @@ fun UniversalControlBar(
     ) {
       Icon(
         imageVector = if (darkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
-        contentDescription = "Toggle Light/Dark theme",
+        contentDescription = strings.toggleThemeLabel,
         tint = MaterialTheme.colorScheme.primary,
       )
     }
@@ -363,7 +363,7 @@ fun LanguagePickerSheet(
             if (selected) {
               Icon(
                 imageVector = Icons.Default.Check,
-                contentDescription = "Selected",
+                contentDescription = strings.selectedLabel,
                 tint = MaterialTheme.colorScheme.primary,
               )
             }
@@ -531,7 +531,7 @@ fun LocationPickerSheet(
                 )
               }
               if (isSelected) {
-                Icon(Icons.Default.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Default.Check, contentDescription = strings.selectedLabel, tint = MaterialTheme.colorScheme.primary)
               }
             }
           }

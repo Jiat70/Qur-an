@@ -138,7 +138,7 @@ fun CosmosMansionsScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                       Text(
-                        text = "${strings.hourShort} ${hr.hourNumber} • ${hr.planet.symbol} ${hr.planet.englishName}",
+                        text = "${strings.hourShort} ${hr.hourNumber} • ${hr.planet.symbol} ${strings.planetName(hr.planet)}",
                         style = MaterialTheme.typography.titleMedium,
                         color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                       )
@@ -161,7 +161,7 @@ fun CosmosMansionsScreen(
                       )
                     }
                     Text(
-                      text = "${TimeFormatting.formatTime(hr.startTimeMillis, zoneId)} – ${TimeFormatting.formatTime(hr.endTimeMillis, zoneId)}",
+                      text = "${TimeFormatting.formatTime(hr.startTimeMillis, zoneId, strings.languageCode)} – ${TimeFormatting.formatTime(hr.endTimeMillis, zoneId, strings.languageCode)}",
                       fontFamily = JetBrainsMonoFontFamily,
                       fontSize = 11.sp,
                       color = MaterialTheme.colorScheme.onSurfaceVariant,

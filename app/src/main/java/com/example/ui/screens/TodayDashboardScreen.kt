@@ -32,7 +32,10 @@ fun TodayDashboardScreen(
   var mansionsExpanded by rememberSaveable { mutableStateOf(false) }
 
   val dailyOrigin = "☀ ${strings.sunriseLabel} → ${strings.sunriseLabel}"
-  val yearlyOrigin = "☾ 1 Al-Muharram ${state.hijriYearBounds.hijriYear} AH (${state.hijriYearBounds.startDate})"
+  val yearlyOrigin = strings.yearlyOriginLabel(
+    state.hijriYearBounds.hijriYear,
+    state.hijriYearBounds.startDate.toString(),
+  )
 
   Column(
     modifier = modifier.fillMaxWidth(),

@@ -1,5 +1,10 @@
 package com.example.localization
 
+import com.example.data.DivineName
+import com.example.data.LunarMansionInfo
+import com.example.data.SurahInfo
+import com.example.domain.Planet
+
 data class AppLanguage(
   val code: String,
   val nativeName: String,
@@ -8,6 +13,7 @@ data class AppLanguage(
 )
 
 data class LocalizedStrings(
+  val languageCode: String,
   val tabToday: String,
   val tabSurahs: String,
   val tabNames: String,
@@ -32,6 +38,12 @@ data class LocalizedStrings(
   val tapToReadFullSurah: String,
   val selectAnySurahDropdown: String,
   val ayahsLabel: String,
+  val surahValueLabel: String,
+  val makkiLabel: String,
+  val madaniLabel: String,
+  val dailyLabel: String,
+  val yearlyLabel: String,
+  val abjadShortLabel: String,
   val abjadValueExcludingAl: String,
   val abjadBreakdownTitle: String,
   val customAbjadCalculator: String,
@@ -47,6 +59,9 @@ data class LocalizedStrings(
   val siderealLongitudeLabel: String,
   val ayanamsaLabel: String,
   val illuminationLabel: String,
+  val waxingLabel: String,
+  val waningLabel: String,
+  val spanLabel: String,
   val all28LunarMansionsDropdown: String,
   val all99NamesDropdown: String,
   val fontSizeLabel: String,
@@ -56,7 +71,59 @@ data class LocalizedStrings(
   val closeLabel: String,
   val applyLabel: String,
   val hourShort: String,
-)
+  val dayShort: String,
+  val muharramLabel: String,
+  val ahLabel: String,
+  val toggleThemeLabel: String,
+  val selectedLabel: String,
+  val divineNameLabel: String,
+) {
+  fun revelationLabel(isMakki: Boolean): String = if (isMakki) makkiLabel else madaniLabel
+
+  fun yearlyOriginLabel(hijriYear: Int, startDate: String): String =
+    "☾ 1 $muharramLabel $hijriYear $ahLabel ($startDate)"
+
+  fun planetName(planet: Planet): String = AppLocalization.planetNameFor(planet, languageCode)
+
+  fun elementName(rawElement: String): String = AppLocalization.elementNameFor(rawElement, languageCode)
+
+  fun zodiacSignName(rawSign: String): String = AppLocalization.zodiacSignFor(rawSign, languageCode)
+
+  fun surahHeaderTitle(surah: SurahInfo): String = when (languageCode) {
+    "ar" -> "سورة ${surah.arabicName}"
+    else -> surah.transliteration
+  }
+
+  fun surahHeaderSubtitle(surah: SurahInfo): String = when (languageCode) {
+    "ar" -> "${revelationLabel(surah.isMakki)} • ${surah.ayahCount} $ayahsLabel"
+    else -> "${surah.englishName} (${revelationLabel(surah.isMakki)})"
+  }
+
+  fun divineNameHeadline(name: DivineName): String = when (languageCode) {
+    "ar", "ur" -> name.arabic
+    else -> name.transliteration
+  }
+
+  fun divineNameSubline(name: DivineName): String = when (languageCode) {
+    "ar" -> "$divineNameLabel #${name.number} / 99"
+    else -> name.meaningEn
+  }
+
+  fun mansionHeadline(mansion: LunarMansionInfo): String = when (languageCode) {
+    "ar" -> mansion.arabicName
+    else -> mansion.transliteration
+  }
+
+  fun mansionSubline(mansion: LunarMansionInfo): String = when (languageCode) {
+    "ar" -> "${mansion.arabicTitle} • ${zodiacSignName(mansion.siderealSign)} (${elementName(mansion.element)})"
+    else -> "${mansion.englishTitle} • ${zodiacSignName(mansion.siderealSign)} (${elementName(mansion.element)})"
+  }
+
+  fun mansionNote(mansion: LunarMansionInfo): String = when (languageCode) {
+    "ar" -> mansion.arabicNote
+    else -> mansion.traditionalNote
+  }
+}
 
 object AppLocalization {
   val supportedLanguages: List<AppLanguage> = listOf(
@@ -72,8 +139,259 @@ object AppLocalization {
     AppLanguage("zh", "中文", "Chinese", false),
   )
 
+  fun planetNameFor(planet: Planet, code: String): String = when (code) {
+    "ar" -> planet.arabicName
+    "fr" -> when (planet) {
+      Planet.SUN -> "Soleil"
+      Planet.MOON -> "Lune"
+      Planet.MARS -> "Mars"
+      Planet.MERCURY -> "Mercure"
+      Planet.JUPITER -> "Jupiter"
+      Planet.VENUS -> "Vénus"
+      Planet.SATURN -> "Saturne"
+    }
+    "es" -> when (planet) {
+      Planet.SUN -> "Sol"
+      Planet.MOON -> "Luna"
+      Planet.MARS -> "Marte"
+      Planet.MERCURY -> "Mercurio"
+      Planet.JUPITER -> "Júpiter"
+      Planet.VENUS -> "Venus"
+      Planet.SATURN -> "Saturno"
+    }
+    "tr" -> when (planet) {
+      Planet.SUN -> "Güneş (Şems)"
+      Planet.MOON -> "Ay (Kamer)"
+      Planet.MARS -> "Merih (Mars)"
+      Planet.MERCURY -> "Utarid (Merkür)"
+      Planet.JUPITER -> "Müşteri (Jüpiter)"
+      Planet.VENUS -> "Zühre (Venüs)"
+      Planet.SATURN -> "Zühal (Satürn)"
+    }
+    "ms" -> when (planet) {
+      Planet.SUN -> "Matahari (Syams)"
+      Planet.MOON -> "Bulan (Qamar)"
+      Planet.MARS -> "Marikh"
+      Planet.MERCURY -> "Utarid"
+      Planet.JUPITER -> "Musytari"
+      Planet.VENUS -> "Zuhrah"
+      Planet.SATURN -> "Zuhal"
+    }
+    "ur" -> when (planet) {
+      Planet.SUN -> "شمس (سورج)"
+      Planet.MOON -> "قمر (چاند)"
+      Planet.MARS -> "مریخ"
+      Planet.MERCURY -> "عطارد"
+      Planet.JUPITER -> "مشتری"
+      Planet.VENUS -> "زہرہ"
+      Planet.SATURN -> "زحل"
+    }
+    "ha" -> when (planet) {
+      Planet.SUN -> "Rana (Shams)"
+      Planet.MOON -> "Wata (Qamar)"
+      Planet.MARS -> "Mirrikh"
+      Planet.MERCURY -> "Udarid"
+      Planet.JUPITER -> "Mushtari"
+      Planet.VENUS -> "Zuhra"
+      Planet.SATURN -> "Zuhal"
+    }
+    "yo" -> when (planet) {
+      Planet.SUN -> "Oòrùn"
+      Planet.MOON -> "Oṣùpá"
+      Planet.MARS -> "Mársì"
+      Planet.MERCURY -> "Mẹ́kúrì"
+      Planet.JUPITER -> "Júpítà"
+      Planet.VENUS -> "Fénọ́sì"
+      Planet.SATURN -> "Sátọ̀nù"
+    }
+    "zh" -> when (planet) {
+      Planet.SUN -> "太阳"
+      Planet.MOON -> "月亮"
+      Planet.MARS -> "火星"
+      Planet.MERCURY -> "水星"
+      Planet.JUPITER -> "木星"
+      Planet.VENUS -> "金星"
+      Planet.SATURN -> "土星"
+    }
+    else -> planet.englishName
+  }
+
+  fun elementNameFor(rawElement: String, code: String): String {
+    val parts = rawElement.split("/").map { it.trim() }
+    val translated = parts.map { single ->
+      when (code) {
+        "ar" -> when (single) {
+          "Fire" -> "ناري"
+          "Water" -> "مائي"
+          "Air" -> "هوائي"
+          "Earth" -> "ترابي"
+          else -> single
+        }
+        "fr" -> when (single) {
+          "Fire" -> "Feu"
+          "Water" -> "Eau"
+          "Air" -> "Air"
+          "Earth" -> "Terre"
+          else -> single
+        }
+        "es" -> when (single) {
+          "Fire" -> "Fuego"
+          "Water" -> "Agua"
+          "Air" -> "Aire"
+          "Earth" -> "Tierra"
+          else -> single
+        }
+        "tr" -> when (single) {
+          "Fire" -> "Ateş"
+          "Water" -> "Su"
+          "Air" -> "Hava"
+          "Earth" -> "Toprak"
+          else -> single
+        }
+        "ms" -> when (single) {
+          "Fire" -> "Api"
+          "Water" -> "Air"
+          "Air" -> "Angin"
+          "Earth" -> "Tanah"
+          else -> single
+        }
+        "ur" -> when (single) {
+          "Fire" -> "آتش (آگ)"
+          "Water" -> "آب (پانی)"
+          "Air" -> "باد (ہوا)"
+          "Earth" -> "خاک (مٹی)"
+          else -> single
+        }
+        "ha" -> when (single) {
+          "Fire" -> "Wuta"
+          "Water" -> "Ruwa"
+          "Air" -> "Iska"
+          "Earth" -> "Ƙasa"
+          else -> single
+        }
+        "yo" -> when (single) {
+          "Fire" -> "Iná"
+          "Water" -> "Omi"
+          "Air" -> "Afẹ́fẹ́"
+          "Earth" -> "Ilẹ̀"
+          else -> single
+        }
+        "zh" -> when (single) {
+          "Fire" -> "火"
+          "Water" -> "水"
+          "Air" -> "风"
+          "Earth" -> "土"
+          else -> single
+        }
+        else -> single
+      }
+    }
+    return translated.joinToString(" / ")
+  }
+
+  fun zodiacSignFor(rawSign: String, code: String): String {
+    val parts = rawSign.split("/").map { it.trim() }
+    val translated = parts.map { sign ->
+      when (code) {
+        "ar" -> when (sign) {
+          "Aries" -> "الحمل"
+          "Taurus" -> "الثور"
+          "Gemini" -> "الجوزاء"
+          "Cancer" -> "السرطان"
+          "Leo" -> "الأسد"
+          "Virgo" -> "العذراء"
+          "Libra" -> "الميزان"
+          "Scorpio" -> "العقرب"
+          "Sagittarius" -> "القوس"
+          "Capricorn" -> "الجدي"
+          "Aquarius" -> "الدلو"
+          "Pisces" -> "الحوت"
+          else -> sign
+        }
+        "fr" -> when (sign) {
+          "Aries" -> "Bélier"
+          "Taurus" -> "Taureau"
+          "Gemini" -> "Gémeaux"
+          "Cancer" -> "Cancer"
+          "Leo" -> "Lion"
+          "Virgo" -> "Vierge"
+          "Libra" -> "Balance"
+          "Scorpio" -> "Scorpion"
+          "Sagittarius" -> "Sagittaire"
+          "Capricorn" -> "Capricorne"
+          "Aquarius" -> "Verseau"
+          "Pisces" -> "Poissons"
+          else -> sign
+        }
+        "es" -> when (sign) {
+          "Aries" -> "Aries"
+          "Taurus" -> "Tauro"
+          "Gemini" -> "Géminis"
+          "Cancer" -> "Cáncer"
+          "Leo" -> "Leo"
+          "Virgo" -> "Virgo"
+          "Libra" -> "Libra"
+          "Scorpio" -> "Escorpio"
+          "Sagittarius" -> "Sagitario"
+          "Capricorn" -> "Capricornio"
+          "Aquarius" -> "Acuario"
+          "Pisces" -> "Piscis"
+          else -> sign
+        }
+        "tr" -> when (sign) {
+          "Aries" -> "Koç"
+          "Taurus" -> "Boğa"
+          "Gemini" -> "İkizler"
+          "Cancer" -> "Yengeç"
+          "Leo" -> "Aslan"
+          "Virgo" -> "Başak"
+          "Libra" -> "Terazi"
+          "Scorpio" -> "Akrep"
+          "Sagittarius" -> "Yay"
+          "Capricorn" -> "Oğlak"
+          "Aquarius" -> "Kova"
+          "Pisces" -> "Balık"
+          else -> sign
+        }
+        "ur" -> when (sign) {
+          "Aries" -> "حمل"
+          "Taurus" -> "ثور"
+          "Gemini" -> "جوزا"
+          "Cancer" -> "سرطان"
+          "Leo" -> "اسد"
+          "Virgo" -> "سنبلہ"
+          "Libra" -> "میزان"
+          "Scorpio" -> "عقرب"
+          "Sagittarius" -> "قوس"
+          "Capricorn" -> "جدی"
+          "Aquarius" -> "دلو"
+          "Pisces" -> "حوت"
+          else -> sign
+        }
+        "zh" -> when (sign) {
+          "Aries" -> "白羊座"
+          "Taurus" -> "金牛座"
+          "Gemini" -> "双子座"
+          "Cancer" -> "巨蟹座"
+          "Leo" -> "狮子座"
+          "Virgo" -> "室女座"
+          "Libra" -> "天秤座"
+          "Scorpio" -> "天蝎座"
+          "Sagittarius" -> "人马座"
+          "Capricorn" -> "摩羯座"
+          "Aquarius" -> "宝瓶座"
+          "Pisces" -> "双鱼座"
+          else -> sign
+        }
+        else -> sign
+      }
+    }
+    return translated.joinToString(" / ")
+  }
+
   fun stringsFor(code: String): LocalizedStrings = when (code) {
     "ar" -> LocalizedStrings(
+      languageCode = "ar",
       tabToday = "الرئيسية",
       tabSurahs = "السور",
       tabNames = "الأسماء الحسنى",
@@ -98,9 +416,15 @@ object AppLocalization {
       tapToReadFullSurah = "اضغط لعرض النص العربي الكامل للسورة",
       selectAnySurahDropdown = "قائمة السور المنسدلة (١١٤ سورة)",
       ayahsLabel = "آية",
+      surahValueLabel = "قيمة السورة",
+      makkiLabel = "مكية",
+      madaniLabel = "مدنية",
+      dailyLabel = "يومي",
+      yearlyLabel = "سنوي",
+      abjadShortLabel = "أبجد",
       abjadValueExcludingAl = "القيمة الأبجدية (بدون ال)",
-      abjadBreakdownTitle = "تفصيل الحروف (بدون ال)",
-      customAbjadCalculator = "حاسبة الجمل (بدون ال)",
+      abjadBreakdownTitle = "تفصيل الحروف (مع احتساب ال)",
+      customAbjadCalculator = "حاسبة الجمل (تحتسب ال)",
       enterArabicTextHint = "أدخل اسماً أو نصاً عربياً",
       planetaryDayRuler = "حاكم اليوم الفلكي",
       planetaryHourRuler = "حاكم الساعة الفلكية",
@@ -113,6 +437,9 @@ object AppLocalization {
       siderealLongitudeLabel = "الطول النجمي",
       ayanamsaLabel = "أيانامشا لاهيري",
       illuminationLabel = "الإضاءة",
+      waxingLabel = "متزايد",
+      waningLabel = "متناقص",
+      spanLabel = "النطاق",
       all28LunarMansionsDropdown = "منازل القمر النجمية (٢٨ منزلة)",
       all99NamesDropdown = "أسماء الله الحسنى (٩٩ اسماً)",
       fontSizeLabel = "حجم الخط",
@@ -122,8 +449,15 @@ object AppLocalization {
       closeLabel = "إغلاق",
       applyLabel = "تطبيق",
       hourShort = "ساعة",
+      dayShort = "ي",
+      muharramLabel = "محرم",
+      ahLabel = "هـ",
+      toggleThemeLabel = "تبديل المظهر الفاتح/الداكن",
+      selectedLabel = "محدد",
+      divineNameLabel = "الاسم",
     )
     "fr" -> LocalizedStrings(
+      languageCode = "fr",
       tabToday = "Aujourd'hui",
       tabSurahs = "Sourates",
       tabNames = "99 Noms",
@@ -148,9 +482,15 @@ object AppLocalization {
       tapToReadFullSurah = "Appuyer pour lire le texte arabe complet",
       selectAnySurahDropdown = "Liste des Sourates (114)",
       ayahsLabel = "Versets",
+      surahValueLabel = "Valeur de Sourate",
+      makkiLabel = "Mecquoise",
+      madaniLabel = "Médinoise",
+      dailyLabel = "Quotidien",
+      yearlyLabel = "Annuel",
+      abjadShortLabel = "Abjad",
       abjadValueExcludingAl = "Valeur Abjad (sans ال)",
-      abjadBreakdownTitle = "Détail des lettres (sans ال)",
-      customAbjadCalculator = "Calculateur Abjad (sans ال)",
+      abjadBreakdownTitle = "Détail des lettres (avec ال)",
+      customAbjadCalculator = "Calculateur Abjad (avec ال)",
       enterArabicTextHint = "Saisir un texte arabe",
       planetaryDayRuler = "Maître du Jour Planétaire",
       planetaryHourRuler = "Maître de l'Heure Planétaire",
@@ -163,6 +503,9 @@ object AppLocalization {
       siderealLongitudeLabel = "Longitude Sidérale",
       ayanamsaLabel = "Ayanamsa Lahiri",
       illuminationLabel = "Illumination",
+      waxingLabel = "Croissante",
+      waningLabel = "Décroissante",
+      spanLabel = "Plage",
       all28LunarMansionsDropdown = "28 Mansions Lunaires Sidérales",
       all99NamesDropdown = "Les 99 Noms d'Allah",
       fontSizeLabel = "Taille du texte",
@@ -172,8 +515,15 @@ object AppLocalization {
       closeLabel = "Fermer",
       applyLabel = "Appliquer",
       hourShort = "Hr",
+      dayShort = "j",
+      muharramLabel = "Mouharram",
+      ahLabel = "H",
+      toggleThemeLabel = "Changer le thème",
+      selectedLabel = "Sélectionné",
+      divineNameLabel = "Nom",
     )
     "es" -> LocalizedStrings(
+      languageCode = "es",
       tabToday = "Hoy",
       tabSurahs = "Suras",
       tabNames = "99 Nombres",
@@ -198,9 +548,15 @@ object AppLocalization {
       tapToReadFullSurah = "Toca para ver el texto árabe completo",
       selectAnySurahDropdown = "Desplegable de Suras (114)",
       ayahsLabel = "Aleyas",
+      surahValueLabel = "Valor de Sura",
+      makkiLabel = "Mequí",
+      madaniLabel = "Mediní",
+      dailyLabel = "Diario",
+      yearlyLabel = "Anual",
+      abjadShortLabel = "Abjad",
       abjadValueExcludingAl = "Valor Abjad (sin ال)",
-      abjadBreakdownTitle = "Desglose por letra (sin ال)",
-      customAbjadCalculator = "Calculadora Abjad (sin ال)",
+      abjadBreakdownTitle = "Desglose por letra (con ال)",
+      customAbjadCalculator = "Calculadora Abjad (con ال)",
       enterArabicTextHint = "Escribe texto en árabe",
       planetaryDayRuler = "Regente del Día Planetario",
       planetaryHourRuler = "Regente de la Hora Planetaria",
@@ -213,6 +569,9 @@ object AppLocalization {
       siderealLongitudeLabel = "Longitud Sidérea",
       ayanamsaLabel = "Ayanamsa Lahiri",
       illuminationLabel = "Iluminación",
+      waxingLabel = "Creciente",
+      waningLabel = "Menguante",
+      spanLabel = "Rango",
       all28LunarMansionsDropdown = "28 Mansiones Lunares Sidéreas",
       all99NamesDropdown = "99 Nombres de Allah",
       fontSizeLabel = "Tamaño de fuente",
@@ -222,8 +581,15 @@ object AppLocalization {
       closeLabel = "Cerrar",
       applyLabel = "Aplicar",
       hourShort = "Hr",
+      dayShort = "d",
+      muharramLabel = "Muharram",
+      ahLabel = "H",
+      toggleThemeLabel = "Cambiar tema claro/oscuro",
+      selectedLabel = "Seleccionado",
+      divineNameLabel = "Nombre",
     )
     "tr" -> LocalizedStrings(
+      languageCode = "tr",
       tabToday = "Bugün",
       tabSurahs = "Sureler",
       tabNames = "Esmaül Hüsna",
@@ -248,9 +614,15 @@ object AppLocalization {
       tapToReadFullSurah = "Tam Arapça metni okumak için dokunun",
       selectAnySurahDropdown = "114 Sure Açılır Listesi",
       ayahsLabel = "Ayet",
+      surahValueLabel = "Sure Değeri",
+      makkiLabel = "Mekki",
+      madaniLabel = "Medeni",
+      dailyLabel = "Günlük",
+      yearlyLabel = "Yıllık",
+      abjadShortLabel = "Ebced",
       abjadValueExcludingAl = "Ebced Değeri (ال hariç)",
-      abjadBreakdownTitle = "Harf Dökümü (ال hariç)",
-      customAbjadCalculator = "Ebced Hesaplayıcı (ال hariç)",
+      abjadBreakdownTitle = "Harf Dökümü (ال dahil)",
+      customAbjadCalculator = "Ebced Hesaplayıcı (ال dahil)",
       enterArabicTextHint = "Arapça metin girin",
       planetaryDayRuler = "Günün Gezegen Hâkimi",
       planetaryHourRuler = "Saatin Gezegen Hâkimi",
@@ -263,6 +635,9 @@ object AppLocalization {
       siderealLongitudeLabel = "Sidereal Boylam",
       ayanamsaLabel = "Lahiri Ayanamsa",
       illuminationLabel = "Aydınlanma",
+      waxingLabel = "Büyüyen",
+      waningLabel = "Küçülen",
+      spanLabel = "Aralık",
       all28LunarMansionsDropdown = "28 Sidereal Ay Menzili",
       all99NamesDropdown = "99 Esmaül Hüsna",
       fontSizeLabel = "Yazı Boyutu",
@@ -272,8 +647,15 @@ object AppLocalization {
       closeLabel = "Kapat",
       applyLabel = "Uygula",
       hourShort = "Sa",
+      dayShort = "g",
+      muharramLabel = "Muharrem",
+      ahLabel = "H",
+      toggleThemeLabel = "Temayı değiştir",
+      selectedLabel = "Seçili",
+      divineNameLabel = "İsim",
     )
     "ms" -> LocalizedStrings(
+      languageCode = "ms",
       tabToday = "Hari Ini",
       tabSurahs = "Surah",
       tabNames = "99 Nama",
@@ -298,9 +680,15 @@ object AppLocalization {
       tapToReadFullSurah = "Tekan untuk baca teks Arab penuh",
       selectAnySurahDropdown = "Senarai 114 Surah",
       ayahsLabel = "Ayat",
+      surahValueLabel = "Nilai Surah",
+      makkiLabel = "Makki",
+      madaniLabel = "Madani",
+      dailyLabel = "Harian",
+      yearlyLabel = "Tahunan",
+      abjadShortLabel = "Abjad",
       abjadValueExcludingAl = "Nilai Abjad (tanpa ال)",
-      abjadBreakdownTitle = "Pecahan Huruf (tanpa ال)",
-      customAbjadCalculator = "Kalkulator Abjad (tanpa ال)",
+      abjadBreakdownTitle = "Pecahan Huruf (termasuk ال)",
+      customAbjadCalculator = "Kalkulator Abjad (termasuk ال)",
       enterArabicTextHint = "Masukkan teks Arab",
       planetaryDayRuler = "Penguasa Hari Planet",
       planetaryHourRuler = "Penguasa Jam Planet",
@@ -313,6 +701,9 @@ object AppLocalization {
       siderealLongitudeLabel = "Longitud Sidereal",
       ayanamsaLabel = "Lahiri Ayanamsa",
       illuminationLabel = "Pencahayaan",
+      waxingLabel = "Membesar",
+      waningLabel = "Mengecil",
+      spanLabel = "Julat",
       all28LunarMansionsDropdown = "28 Manzil Bulan Sidereal",
       all99NamesDropdown = "99 Nama Allah",
       fontSizeLabel = "Saiz Tulisan",
@@ -322,8 +713,15 @@ object AppLocalization {
       closeLabel = "Tutup",
       applyLabel = "Guna",
       hourShort = "Jam",
+      dayShort = "h",
+      muharramLabel = "Muharram",
+      ahLabel = "H",
+      toggleThemeLabel = "Tukar tema cerah/gelap",
+      selectedLabel = "Dipilih",
+      divineNameLabel = "Nama",
     )
     "ur" -> LocalizedStrings(
+      languageCode = "ur",
       tabToday = "آج",
       tabSurahs = "سورتیں",
       tabNames = "اسماء الحسنیٰ",
@@ -348,9 +746,15 @@ object AppLocalization {
       tapToReadFullSurah = "مکمل عربی متن پڑھنے کے لیے ٹیپ کریں",
       selectAnySurahDropdown = "۱۱۴ سورتوں کی فہرست",
       ayahsLabel = "آیات",
+      surahValueLabel = "سورۃ کا عدد",
+      makkiLabel = "مکی",
+      madaniLabel = "مدنی",
+      dailyLabel = "یومیہ",
+      yearlyLabel = "سالانہ",
+      abjadShortLabel = "ابجد",
       abjadValueExcludingAl = "ابجد عدد (بغیر ال)",
-      abjadBreakdownTitle = "حروف کی تفصیل (بغیر ال)",
-      customAbjadCalculator = "ابجد کیلکولیٹر (بغیر ال)",
+      abjadBreakdownTitle = "حروف کی تفصیل (ال سمیت)",
+      customAbjadCalculator = "ابجد کیلکولیٹر (ال سمیت)",
       enterArabicTextHint = "عربی عبارت لکھیں",
       planetaryDayRuler = "سیاروی دن کا حاکم",
       planetaryHourRuler = "سیاروی گھنٹے کا حاکم",
@@ -363,6 +767,9 @@ object AppLocalization {
       siderealLongitudeLabel = "سیڈریل طول",
       ayanamsaLabel = "لاہری ایانامشا",
       illuminationLabel = "روشنی",
+      waxingLabel = "بڑھتا ہوا",
+      waningLabel = "گھٹتا ہوا",
+      spanLabel = "حدود",
       all28LunarMansionsDropdown = "۲۸ قمری نجمی منازل",
       all99NamesDropdown = "۹۹ اسماء الحسنیٰ",
       fontSizeLabel = "فونٹ سائز",
@@ -372,8 +779,15 @@ object AppLocalization {
       closeLabel = "بند کریں",
       applyLabel = "لاگو کریں",
       hourShort = "گھنٹہ",
+      dayShort = "دن",
+      muharramLabel = "محرم",
+      ahLabel = "ھ",
+      toggleThemeLabel = "تھیم تبدیل کریں",
+      selectedLabel = "منتخب",
+      divineNameLabel = "اسم",
     )
     "ha" -> LocalizedStrings(
+      languageCode = "ha",
       tabToday = "Yau",
       tabSurahs = "Surori",
       tabNames = "Sunaye 99",
@@ -398,9 +812,15 @@ object AppLocalization {
       tapToReadFullSurah = "Taɓa don karanta cikakken rubutun Larabci",
       selectAnySurahDropdown = "Jerin Surori (114)",
       ayahsLabel = "Ayoyi",
+      surahValueLabel = "Ƙimar Sura",
+      makkiLabel = "Makka",
+      madaniLabel = "Madina",
+      dailyLabel = "Na Yau",
+      yearlyLabel = "Na Shekara",
+      abjadShortLabel = "Abjad",
       abjadValueExcludingAl = "Ƙimar Abjad (banda ال)",
-      abjadBreakdownTitle = "Rarraba Haruffa (banda ال)",
-      customAbjadCalculator = "Na'urar Lissafin Abjad (banda ال)",
+      abjadBreakdownTitle = "Rarraba Haruffa (tare da ال)",
+      customAbjadCalculator = "Na'urar Lissafin Abjad (tare da ال)",
       enterArabicTextHint = "Shigar da rubutun Larabci",
       planetaryDayRuler = "Mai Mulkin Rana na Falaki",
       planetaryHourRuler = "Mai Mulkin Sa'a na Falaki",
@@ -413,6 +833,9 @@ object AppLocalization {
       siderealLongitudeLabel = "Matsayin Sidereal",
       ayanamsaLabel = "Lahiri Ayanamsa",
       illuminationLabel = "Hasken Wata",
+      waxingLabel = "Ƙaruwa",
+      waningLabel = "Raguwa",
+      spanLabel = "Iyaka",
       all28LunarMansionsDropdown = "Manazil 28 na Wata (Sidereal)",
       all99NamesDropdown = "Sunayen Allah 99",
       fontSizeLabel = "Girman Rubutu",
@@ -422,8 +845,15 @@ object AppLocalization {
       closeLabel = "Rufe",
       applyLabel = "Aiwatar",
       hourShort = "Sa'a",
+      dayShort = "kw",
+      muharramLabel = "Al-Muharram",
+      ahLabel = "BH",
+      toggleThemeLabel = "Canja haske/duhu",
+      selectedLabel = "Zaɓaɓɓe",
+      divineNameLabel = "Suna",
     )
     "yo" -> LocalizedStrings(
+      languageCode = "yo",
       tabToday = "Lónìí",
       tabSurahs = "Àwọn Súra",
       tabNames = "Orúkọ 99",
@@ -448,9 +878,15 @@ object AppLocalization {
       tapToReadFullSurah = "Tẹ̀ láti ka gbogbo ọ̀rọ̀ Lárúbáwá",
       selectAnySurahDropdown = "Àtòjọ Súra 114",
       ayahsLabel = "Àyà",
+      surahValueLabel = "Iye Súra",
+      makkiLabel = "Makkah",
+      madaniLabel = "Madinah",
+      dailyLabel = "Ojoojúmọ́",
+      yearlyLabel = "Ọdọọdún",
+      abjadShortLabel = "Abjad",
       abjadValueExcludingAl = "Iye Abjad (láìsí ال)",
-      abjadBreakdownTitle = "Àlàkalẹ̀ Lẹ́tà (láìsí ال)",
-      customAbjadCalculator = "Oníṣirò Abjad (láìsí ال)",
+      abjadBreakdownTitle = "Àlàkalẹ̀ Lẹ́tà (pẹ̀lú ال)",
+      customAbjadCalculator = "Oníṣirò Abjad (pẹ̀lú ال)",
       enterArabicTextHint = "Tẹ ọ̀rọ̀ Lárúbáwá",
       planetaryDayRuler = "Olùṣàkóso Ọjọ́ Ìràwọ̀",
       planetaryHourRuler = "Olùṣàkóso Wákàtí Ìràwọ̀",
@@ -463,6 +899,9 @@ object AppLocalization {
       siderealLongitudeLabel = "Ìwọ̀n Sidereal",
       ayanamsaLabel = "Lahiri Ayanamsa",
       illuminationLabel = "Ìmọ́lẹ̀",
+      waxingLabel = "Ń pọ̀ sí i",
+      waningLabel = "Ń dín kù",
+      spanLabel = "Àlàfo",
       all28LunarMansionsDropdown = "Ibùdó Oṣùpá 28 (Sidereal)",
       all99NamesDropdown = "Orúkọ Ọlọ́run 99",
       fontSizeLabel = "Ìwọ̀n Lẹ́tà",
@@ -472,8 +911,15 @@ object AppLocalization {
       closeLabel = "Tì",
       applyLabel = "Lo",
       hourShort = "Wk",
+      dayShort = "ọ",
+      muharramLabel = "Al-Muharram",
+      ahLabel = "AH",
+      toggleThemeLabel = "Yí àwọ̀ padà",
+      selectedLabel = "A yàn",
+      divineNameLabel = "Orúkọ",
     )
     "zh" -> LocalizedStrings(
+      languageCode = "zh",
       tabToday = "今日",
       tabSurahs = "古兰经章",
       tabNames = "九十九尊名",
@@ -498,9 +944,15 @@ object AppLocalization {
       tapToReadFullSurah = "点击展开完整清晰的阿拉伯语经文",
       selectAnySurahDropdown = "114章经文下拉列表",
       ayahsLabel = "节",
+      surahValueLabel = "经章数值",
+      makkiLabel = "麦加章",
+      madaniLabel = "麦地那章",
+      dailyLabel = "每日",
+      yearlyLabel = "年度",
+      abjadShortLabel = "阿布贾德",
       abjadValueExcludingAl = "阿布贾德数值 (不含 ال)",
-      abjadBreakdownTitle = "字母拆分 (不含 ال)",
-      customAbjadCalculator = "阿布贾德计算器 (不含 ال)",
+      abjadBreakdownTitle = "字母拆分 (包含 ال)",
+      customAbjadCalculator = "阿布贾德计算器 (包含 ال)",
       enterArabicTextHint = "输入阿拉伯语文字",
       planetaryDayRuler = "当日行星主星",
       planetaryHourRuler = "当前行星小时主星",
@@ -513,6 +965,9 @@ object AppLocalization {
       siderealLongitudeLabel = "恒星黄经",
       ayanamsaLabel = "拉希里岁差",
       illuminationLabel = "月相照明",
+      waxingLabel = "渐盈",
+      waningLabel = "渐亏",
+      spanLabel = "区间",
       all28LunarMansionsDropdown = "28恒星月宿下拉列表",
       all99NamesDropdown = "安拉99个尊名",
       fontSizeLabel = "字体大小",
@@ -522,8 +977,15 @@ object AppLocalization {
       closeLabel = "关闭",
       applyLabel = "应用",
       hourShort = "时",
+      dayShort = "天",
+      muharramLabel = "穆哈兰姆月",
+      ahLabel = "伊历",
+      toggleThemeLabel = "切换深浅主题",
+      selectedLabel = "已选",
+      divineNameLabel = "尊名",
     )
     else -> LocalizedStrings(
+      languageCode = "en",
       tabToday = "Today",
       tabSurahs = "Surahs",
       tabNames = "99 Names",
@@ -548,9 +1010,15 @@ object AppLocalization {
       tapToReadFullSurah = "Tap to expand & read full clear Arabic text",
       selectAnySurahDropdown = "All 114 Surahs Touchable Dropdown",
       ayahsLabel = "Ayahs",
+      surahValueLabel = "Surah Value",
+      makkiLabel = "Makki",
+      madaniLabel = "Madani",
+      dailyLabel = "Daily",
+      yearlyLabel = "Yearly",
+      abjadShortLabel = "Abjad",
       abjadValueExcludingAl = "Abjad Value (excluding ال)",
-      abjadBreakdownTitle = "Letter Breakdown (excluding ال)",
-      customAbjadCalculator = "Abjad Calculator (excluding ال)",
+      abjadBreakdownTitle = "Letter Breakdown (including ال)",
+      customAbjadCalculator = "Abjad Calculator (including ال)",
       enterArabicTextHint = "Enter Arabic name or phrase",
       planetaryDayRuler = "Planetary Day Ruler",
       planetaryHourRuler = "Planetary Hour Ruler",
@@ -563,6 +1031,9 @@ object AppLocalization {
       siderealLongitudeLabel = "Sidereal Longitude",
       ayanamsaLabel = "Lahiri Ayanamsa",
       illuminationLabel = "Illumination",
+      waxingLabel = "Waxing",
+      waningLabel = "Waning",
+      spanLabel = "Span",
       all28LunarMansionsDropdown = "28 Sidereal Lunar Mansions",
       all99NamesDropdown = "All 99 Names of Allah",
       fontSizeLabel = "Arabic Text Size",
@@ -572,6 +1043,12 @@ object AppLocalization {
       closeLabel = "Close",
       applyLabel = "Apply",
       hourShort = "Hr",
+      dayShort = "d",
+      muharramLabel = "Al-Muharram",
+      ahLabel = "AH",
+      toggleThemeLabel = "Toggle Light/Dark theme",
+      selectedLabel = "Selected",
+      divineNameLabel = "Name",
     )
   }
 

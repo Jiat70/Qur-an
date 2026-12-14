@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Seaway Falak"
+rootProject.name = "Quran Asmaul Husna Reading"
 
 include(":app")

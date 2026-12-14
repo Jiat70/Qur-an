@@ -60,11 +60,7 @@ object AbjadCalculator {
     '\u0653', '\u0654', '\u0655', '\u0656', '\u0657', '\u0658', '\u0670', '\u0640',
   )
 
-  /**
-   * Removes Arabic diacritics (tashkeel/tatweel) and strips the definite article "ال"
-   * (including "وال" -> "و") from words so Abjad calculation excludes "ال".
-   */
-  fun stripDiacriticsAndAl(arabic: String): Pair<String, Boolean> {
+  private fun removeDiacritics(arabic: String): String {
     val cleanBuilder = StringBuilder()
     for (ch in arabic) {
       if (ch in diacriticsAndNonLetters) continue
@@ -72,7 +68,16 @@ object AbjadCalculator {
         cleanBuilder.append(ch)
       }
     }
-    val words = cleanBuilder.toString().trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    return cleanBuilder.toString().trim().replace(Regex("\\s+"), " ")
+  }
+
+  /**
+   * Removes Arabic diacritics (tashkeel/tatweel) and strips the definite article "ال"
+   * (including "وال" -> "و") from words so Abjad calculation excludes "ال".
+   */
+  fun stripDiacriticsAndAl(arabic: String): Pair<String, Boolean> {
+    val clean = removeDiacritics(arabic)
+    val words = clean.split(" ").filter { it.isNotEmpty() }
     var excludedAnyAl = false
     val processedWords = words.map { word ->
       when {
@@ -97,11 +102,20 @@ object AbjadCalculator {
     return processedWords.joinToString(" ") to excludedAnyAl
   }
 
-  fun calculate(arabic: String): AbjadResult {
-    val (stripped, alExcluded) = stripDiacriticsAndAl(arabic)
+  /**
+   * Calculates Abjad Kabir value.
+   * - [includeAl] = false (default for 99 Names of Allah): excludes definite article "ال".
+   * - [includeAl] = true (used in the standalone Abjad calculator): includes "ال".
+   */
+  fun calculate(arabic: String, includeAl: Boolean = false): AbjadResult {
+    val (normalized, alExcluded) = if (includeAl) {
+      removeDiacritics(arabic) to false
+    } else {
+      stripDiacriticsAndAl(arabic)
+    }
     val breakdown = mutableListOf<AbjadLetterValue>()
     var sum = 0
-    for (ch in stripped) {
+    for (ch in normalized) {
       val value = abjadMap[ch]
       if (value != null) {
         breakdown.add(AbjadLetterValue(letter = ch, value = value))
@@ -110,7 +124,7 @@ object AbjadCalculator {
     }
     return AbjadResult(
       originalArabic = arabic,
-      strippedArabic = stripped,
+      strippedArabic = normalized,
       totalValue = sum,
       letterBreakdown = breakdown,
       alExcluded = alExcluded,

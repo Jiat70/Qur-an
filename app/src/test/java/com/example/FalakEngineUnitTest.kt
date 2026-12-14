@@ -15,15 +15,24 @@ import java.time.ZonedDateTime
 
 class FalakEngineUnitTest {
   @Test
-  fun abjadExcludesDefiniteArticleAlAccurately() {
-    assertEquals(298, AbjadCalculator.calculate("الرحمن").totalValue)
-    assertEquals(258, AbjadCalculator.calculate("الرحيم").totalValue)
-    assertEquals(129, AbjadCalculator.calculate("اللطيف").totalValue)
-    assertEquals(20, AbjadCalculator.calculate("الودود").totalValue)
-    assertEquals(360, AbjadCalculator.calculate("الرفيع").totalValue)
-    assertEquals(37, AbjadCalculator.calculate("الأول").totalValue)
-    assertEquals(1038, AbjadCalculator.calculate("ذو الجلال والإكرام").totalValue)
+  fun abjadExcludesAlForNamesAndIncludesAlInCalculator() {
+    // 99 Names exclude ال (includeAl = false)
+    assertEquals(298, AbjadCalculator.calculate("الرحمن", includeAl = false).totalValue)
+    assertEquals(258, AbjadCalculator.calculate("الرحيم", includeAl = false).totalValue)
+    assertEquals(129, AbjadCalculator.calculate("اللطيف", includeAl = false).totalValue)
+    assertEquals(20, AbjadCalculator.calculate("الودود", includeAl = false).totalValue)
+    assertEquals(360, AbjadCalculator.calculate("الرفيع", includeAl = false).totalValue)
+    assertEquals(37, AbjadCalculator.calculate("الأول", includeAl = false).totalValue)
+    assertEquals(1038, AbjadCalculator.calculate("ذو الجلال والإكرام", includeAl = false).totalValue)
+
+    // Standalone Abjad calculator includes ال (includeAl = true): ا(1) + ل(30) + رحمن(298) = 329
+    assertEquals(329, AbjadCalculator.calculate("الرحمن", includeAl = true).totalValue)
+    assertEquals(289, AbjadCalculator.calculate("الرحيم", includeAl = true).totalValue)
+
+    // 99 Names start from 1. الرحمن and end at 99. الصبور
     assertEquals(99, AsmaUlHusnaCatalog.allNames.size)
+    assertEquals("الرحمن", AsmaUlHusnaCatalog.allNames.first().arabic)
+    assertEquals("الصبور", AsmaUlHusnaCatalog.allNames.last().arabic)
     assertTrue(AsmaUlHusnaCatalog.allNames.all { it.abjad.totalValue > 0 })
   }
 
@@ -31,6 +40,39 @@ class FalakEngineUnitTest {
   fun surahAndMansionCatalogsAreComplete() {
     assertEquals(114, SurahCatalog.allSurahs.size)
     assertEquals(28, LunarMansionsCatalog.allMansions.size)
+    assertTrue(SurahCatalog.allSurahs.all { it.surahValue > 0L })
+    assertEquals(10143L, SurahCatalog.getByNumber(1).surahValue)
+    assertEquals(1824306L, SurahCatalog.getByNumber(2).surahValue)
+    assertEquals(360696L, SurahCatalog.getByNumber(40).surahValue)
+    assertEquals(13371L, SurahCatalog.getByNumber(100).surahValue)
+    assertEquals(1002L, SurahCatalog.getByNumber(112).surahValue)
+    assertEquals(4901L, SurahCatalog.getByNumber(114).surahValue)
+  }
+
+  @Test
+  fun bismillahDeduplicationAndArabicLocalizationWorkCorrectly() {
+    // Surah 1 keeps Bismillah as Ayah 1
+    val fatihah = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ"
+    assertEquals(fatihah, com.example.data.QuranRepository.stripLeadingBismillahIfNeeded(1, 1, fatihah))
+
+    // Surah 2 Ayah 1 strips API-prepended Bismillah so it doesn't display twice
+    val baqarahApi = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ الم"
+    assertEquals("الم", com.example.data.QuranRepository.stripLeadingBismillahIfNeeded(2, 1, baqarahApi))
+
+    // Surah 112 Ayah 1 strips API-prepended Bismillah
+    val ikhlasApi = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ قُلْ هُوَ ٱللَّهُ أَحَدٌ"
+    assertEquals("قُلْ هُوَ ٱللَّهُ أَحَدٌ", com.example.data.QuranRepository.stripLeadingBismillahIfNeeded(112, 1, ikhlasApi))
+
+    // Surah 27 Ayah 30 keeps middle Bismillah intact
+    val naml30 = "إِنَّهُ مِن سُلَيْمَانَ وَإِنَّهُ بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ"
+    assertEquals(naml30, com.example.data.QuranRepository.stripLeadingBismillahIfNeeded(27, 30, naml30))
+
+    // Arabic localization covers planets, elements, zodiac signs, and Surah values
+    val ar = com.example.localization.AppLocalization.stringsFor("ar")
+    assertEquals("الشمس", ar.planetName(com.example.domain.Planet.SUN))
+    assertEquals("ناري", ar.elementName("Fire"))
+    assertEquals("الحمل", ar.zodiacSignName("Aries"))
+    assertEquals("سورة الفاتحة", ar.surahHeaderTitle(SurahCatalog.getByNumber(1)))
   }
 
   @Test

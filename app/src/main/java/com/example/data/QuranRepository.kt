@@ -26,7 +26,12 @@ class QuranRepository(
     if (cached.isNotEmpty()) {
       return@withContext SurahTextState.Success(
         surahNumber = surahNumber,
-        ayahs = cached.map { SurahAyah(it.numberInSurah, it.arabicText) },
+        ayahs = cached.map {
+          SurahAyah(
+            numberInSurah = it.numberInSurah,
+            arabicText = stripLeadingBismillahIfNeeded(surahNumber, it.numberInSurah, it.arabicText),
+          )
+        },
         fromOfflineCache = true,
       )
     }
@@ -38,7 +43,7 @@ class QuranRepository(
         CachedAyahEntity(
           surahNumber = surahNumber,
           numberInSurah = dto.numberInSurah,
-          arabicText = dto.text,
+          arabicText = stripLeadingBismillahIfNeeded(surahNumber, dto.numberInSurah, dto.text),
           juz = dto.juz,
           page = dto.page,
         )
@@ -58,7 +63,12 @@ class QuranRepository(
       if (fallback != null) {
         return@withContext SurahTextState.Success(
           surahNumber = surahNumber,
-          ayahs = fallback.map { SurahAyah(it.numberInSurah, it.text) },
+          ayahs = fallback.map {
+            SurahAyah(
+              numberInSurah = it.numberInSurah,
+              arabicText = stripLeadingBismillahIfNeeded(surahNumber, it.numberInSurah, it.text),
+            )
+          },
           fromOfflineCache = true,
         )
       }
@@ -69,5 +79,65 @@ class QuranRepository(
     }
 
     SurahTextState.Error(surahNumber, "Empty Surah response received.")
+  }
+
+  companion object {
+    private val bismillahBaseWords = listOf("بسم", "الله", "الرحمن", "الرحيم")
+
+    private fun isArabicMarkOrZeroWidth(ch: Char): Boolean {
+      val code = ch.code
+      return code in 0x0610..0x061A ||
+        code in 0x064B..0x065F ||
+        code == 0x0670 ||
+        code == 0x0640 ||
+        code in 0x06D6..0x06ED ||
+        code == 0xFEFF ||
+        code in 0x200B..0x200D
+    }
+
+    private fun normalizeAlef(ch: Char): Char = when (ch) {
+      'ٱ', 'أ', 'إ', 'آ' -> 'ا'
+      else -> ch
+    }
+
+    /**
+     * api.alquran.cloud prepends Bismillah directly into Ayah 1 for Surahs 2..8 and 10..114.
+     * Since the UI displays the Bismillah header once above Ayah 1, strip the duplicate prefix.
+     */
+    fun stripLeadingBismillahIfNeeded(surahNumber: Int, numberInSurah: Int, rawText: String): String {
+      if (surahNumber == 1 || surahNumber == 9 || numberInSurah != 1) return rawText
+      val len = rawText.length
+      var i = 0
+      val words = mutableListOf<String>()
+      val currentWord = StringBuilder()
+
+      while (i < len && words.size < 4) {
+        val ch = rawText[i]
+        if (ch.isWhitespace()) {
+          if (currentWord.isNotEmpty()) {
+            words.add(currentWord.toString())
+            currentWord.clear()
+            if (words.size == 4) break
+          }
+          i++
+          continue
+        }
+        if (!isArabicMarkOrZeroWidth(ch)) {
+          currentWord.append(normalizeAlef(ch))
+        }
+        i++
+      }
+      if (currentWord.isNotEmpty() && words.size < 4) {
+        words.add(currentWord.toString())
+      }
+
+      if (words != bismillahBaseWords) return rawText
+
+      while (i < len && (rawText[i].isWhitespace() || isArabicMarkOrZeroWidth(rawText[i]))) {
+        i++
+      }
+      val remainder = rawText.substring(i).trimStart()
+      return if (remainder.isNotEmpty()) remainder else rawText
+    }
   }
 }

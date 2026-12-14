@@ -76,7 +76,10 @@ fun NamesAbjadScreen(
   }
 
   val dailyOrigin = "☀ ${strings.sunriseLabel} → ${strings.sunriseLabel}"
-  val yearlyOrigin = "☾ 1 Al-Muharram ${state.hijriYearBounds.hijriYear} AH (${state.hijriYearBounds.startDate})"
+  val yearlyOrigin = strings.yearlyOriginLabel(
+    state.hijriYearBounds.hijriYear,
+    state.hijriYearBounds.startDate.toString(),
+  )
 
   Column(
     modifier = modifier.fillMaxWidth(),
@@ -104,7 +107,7 @@ fun NamesAbjadScreen(
       cycleOriginLabel = yearlyOrigin,
     )
 
-    // Interactive Custom Abjad Calculator (excluding ال)
+    // Interactive Custom Abjad Calculator (including ال)
     Card(
       modifier = Modifier.fillMaxWidth(),
       shape = RoundedCornerShape(18.dp),
@@ -268,18 +271,18 @@ fun NamesAbjadScreen(
                     ) {
                       Column(modifier = Modifier.weight(1f)) {
                         Text(
-                          text = "${name.number}. ${name.transliteration}",
+                          text = "${name.number}. ${strings.divineNameHeadline(name)}",
                           style = MaterialTheme.typography.titleMedium,
                           color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                          text = name.meaningEn,
+                          text = strings.divineNameSubline(name),
                           style = MaterialTheme.typography.bodyMedium,
                           color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (dailyWin != null) {
                           Text(
-                            text = "Daily: ${TimeFormatting.formatTime(dailyWin.first, zoneId)} – ${TimeFormatting.formatTime(dailyWin.second, zoneId)}",
+                            text = "${strings.dailyLabel}: ${TimeFormatting.formatTime(dailyWin.first, zoneId, strings.languageCode)} – ${TimeFormatting.formatTime(dailyWin.second, zoneId, strings.languageCode)}",
                             fontFamily = JetBrainsMonoFontFamily,
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.secondary,
@@ -287,7 +290,7 @@ fun NamesAbjadScreen(
                         }
                         if (yearlyWin != null) {
                           Text(
-                            text = "Yearly: ${TimeFormatting.formatShortDateTime(yearlyWin.first, zoneId)} – ${TimeFormatting.formatShortDateTime(yearlyWin.second, zoneId)}",
+                            text = "${strings.yearlyLabel}: ${TimeFormatting.formatShortDateTime(yearlyWin.first, zoneId, strings.languageCode)} – ${TimeFormatting.formatShortDateTime(yearlyWin.second, zoneId, strings.languageCode)}",
                             fontFamily = JetBrainsMonoFontFamily,
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -310,7 +313,7 @@ fun NamesAbjadScreen(
                           shape = RoundedCornerShape(6.dp),
                         ) {
                           Text(
-                            text = "Abjad: ${name.abjad.totalValue}",
+                            text = "${strings.abjadShortLabel}: ${name.abjad.totalValue}",
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
@@ -324,7 +327,7 @@ fun NamesAbjadScreen(
                     AnimatedVisibility(visible = isOpen) {
                       Column(modifier = Modifier.padding(top = 8.dp)) {
                         Text(
-                          text = "${strings.abjadBreakdownTitle}: ${name.abjad.strippedArabic} = ${name.abjad.totalValue}",
+                          text = "${strings.abjadValueExcludingAl}: ${name.abjad.strippedArabic} = ${name.abjad.totalValue}",
                           style = MaterialTheme.typography.labelMedium,
                           color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

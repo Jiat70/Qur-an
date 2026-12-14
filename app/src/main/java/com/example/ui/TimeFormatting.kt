@@ -6,31 +6,47 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object TimeFormatting {
-  private val timeWithSecondsFmt = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.US)
-  private val dateTimeFmt = DateTimeFormatter.ofPattern("MMM dd, HH:mm:ss", Locale.US)
-  private val fullDateFmt = DateTimeFormatter.ofPattern("EEE, MMM dd, yyyy • HH:mm:ss", Locale.US)
-  private val yearDateTimeFmt = DateTimeFormatter.ofPattern("MMM dd HH:mm", Locale.US)
+  private fun localeFor(languageCode: String): Locale = when (languageCode) {
+    "ar" -> Locale("ar")
+    "fr" -> Locale.FRENCH
+    "es" -> Locale("es")
+    "tr" -> Locale("tr")
+    "ms" -> Locale("ms")
+    "ur" -> Locale("ur")
+    "ha" -> Locale("ha")
+    "yo" -> Locale("yo")
+    "zh" -> Locale.SIMPLIFIED_CHINESE
+    else -> Locale.US
+  }
 
-  fun formatTime(millis: Long, zoneId: ZoneId): String =
-    Instant.ofEpochMilli(millis).atZone(zoneId).format(timeWithSecondsFmt)
+  fun formatTime(millis: Long, zoneId: ZoneId, languageCode: String = "en"): String {
+    val fmt = DateTimeFormatter.ofPattern("HH:mm:ss", localeFor(languageCode))
+    return Instant.ofEpochMilli(millis).atZone(zoneId).format(fmt)
+  }
 
-  fun formatDateTime(millis: Long, zoneId: ZoneId): String =
-    Instant.ofEpochMilli(millis).atZone(zoneId).format(dateTimeFmt)
+  fun formatDateTime(millis: Long, zoneId: ZoneId, languageCode: String = "en"): String {
+    val fmt = DateTimeFormatter.ofPattern("MMM dd, HH:mm:ss", localeFor(languageCode))
+    return Instant.ofEpochMilli(millis).atZone(zoneId).format(fmt)
+  }
 
-  fun formatShortDateTime(millis: Long, zoneId: ZoneId): String =
-    Instant.ofEpochMilli(millis).atZone(zoneId).format(yearDateTimeFmt)
+  fun formatShortDateTime(millis: Long, zoneId: ZoneId, languageCode: String = "en"): String {
+    val fmt = DateTimeFormatter.ofPattern("MMM dd HH:mm", localeFor(languageCode))
+    return Instant.ofEpochMilli(millis).atZone(zoneId).format(fmt)
+  }
 
-  fun formatFullDateTime(millis: Long, zoneId: ZoneId): String =
-    Instant.ofEpochMilli(millis).atZone(zoneId).format(fullDateFmt)
+  fun formatFullDateTime(millis: Long, zoneId: ZoneId, languageCode: String = "en"): String {
+    val fmt = DateTimeFormatter.ofPattern("EEE, MMM dd, yyyy • HH:mm:ss", localeFor(languageCode))
+    return Instant.ofEpochMilli(millis).atZone(zoneId).format(fmt)
+  }
 
-  fun formatCountdown(remainingMillis: Long): String {
+  fun formatCountdown(remainingMillis: Long, daySuffix: String = "d"): String {
     val totalSec = (remainingMillis / 1000L).coerceAtLeast(0L)
     val days = totalSec / 86400L
     val hours = (totalSec % 86400L) / 3600L
     val minutes = (totalSec % 3600L) / 60L
     val seconds = totalSec % 60L
     return if (days > 0) {
-      String.format(Locale.US, "%dd %02d:%02d:%02d", days, hours, minutes, seconds)
+      String.format(Locale.US, "%d%s %02d:%02d:%02d", days, daySuffix, hours, minutes, seconds)
     } else {
       String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
     }

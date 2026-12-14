@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_celestial_emblem_1796932801914"
+        android:drawable="@drawable/ic_quran_mushaf_1797278209058"
         android:gravity="center" />
 </layer-list>

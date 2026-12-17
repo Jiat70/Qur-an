@@ -3,6 +3,8 @@ package com.example.localization
 import com.example.data.DivineName
 import com.example.data.LunarMansionInfo
 import com.example.data.SurahInfo
+import com.example.domain.AspectType
+import com.example.domain.CycleStartAnchor
 import com.example.domain.Planet
 
 data class AppLanguage(
@@ -77,17 +79,45 @@ data class LocalizedStrings(
   val toggleThemeLabel: String,
   val selectedLabel: String,
   val divineNameLabel: String,
+  val moonriseLabel: String,
+  val moonsetLabel: String,
+  val nextMoonriseLabel: String,
+  val noMoonriseTodayLabel: String,
+  val mansionOrigin5TaurusLabel: String,
+  val surahAspectTableTitle: String,
+  val namesAspectTableTitle: String,
+  val waxingAspectLabel: String,
+  val waningAspectLabel: String,
+  val aspectLabel: String,
+  val degreesLabel: String,
+  val cycleStartAnchorLabel: String,
 ) {
   fun revelationLabel(isMakki: Boolean): String = if (isMakki) makkiLabel else madaniLabel
 
-  fun yearlyOriginLabel(hijriYear: Int, startDate: String): String =
-    "☾ 1 $muharramLabel $hijriYear $ahLabel ($startDate)"
+  fun dailyOriginLabel(anchor: CycleStartAnchor = CycleStartAnchor.SUNRISE): String =
+    if (anchor == CycleStartAnchor.MOONRISE) {
+      "🌙 $moonriseLabel → $moonriseLabel"
+    } else {
+      "☀ $sunriseLabel → $sunriseLabel"
+    }
+
+  fun yearlyOriginLabel(
+    hijriYear: Int,
+    startDate: String,
+    anchor: CycleStartAnchor = CycleStartAnchor.SUNRISE,
+  ): String {
+    val icon = if (anchor == CycleStartAnchor.MOONRISE) "🌙" else "☀"
+    val anchorName = if (anchor == CycleStartAnchor.MOONRISE) moonriseLabel else sunriseLabel
+    return "$icon 1 $muharramLabel $hijriYear $ahLabel ($startDate • $anchorName)"
+  }
 
   fun planetName(planet: Planet): String = AppLocalization.planetNameFor(planet, languageCode)
 
   fun elementName(rawElement: String): String = AppLocalization.elementNameFor(rawElement, languageCode)
 
   fun zodiacSignName(rawSign: String): String = AppLocalization.zodiacSignFor(rawSign, languageCode)
+
+  fun aspectName(aspect: AspectType): String = AppLocalization.aspectNameFor(aspect, languageCode)
 
   fun surahHeaderTitle(surah: SurahInfo): String = when (languageCode) {
     "ar" -> "سورة ${surah.arabicName}"
@@ -389,6 +419,79 @@ object AppLocalization {
     return translated.joinToString(" / ")
   }
 
+  fun aspectNameFor(aspect: AspectType, code: String): String = when (code) {
+    "ar" -> when (aspect) {
+      AspectType.CONJUNCTION -> "اقتران"
+      AspectType.SEXTILE -> "تسديس"
+      AspectType.SQUARE -> "تربيع"
+      AspectType.TRINE -> "تثليث"
+      AspectType.OPPOSITION -> "مقابلة"
+    }
+    "fr" -> when (aspect) {
+      AspectType.CONJUNCTION -> "Conjonction"
+      AspectType.SEXTILE -> "Sextile"
+      AspectType.SQUARE -> "Carré"
+      AspectType.TRINE -> "Trigone"
+      AspectType.OPPOSITION -> "Opposition"
+    }
+    "es" -> when (aspect) {
+      AspectType.CONJUNCTION -> "Conjunción"
+      AspectType.SEXTILE -> "Sextil"
+      AspectType.SQUARE -> "Cuadratura"
+      AspectType.TRINE -> "Trígono"
+      AspectType.OPPOSITION -> "Oposición"
+    }
+    "tr" -> when (aspect) {
+      AspectType.CONJUNCTION -> "Kavuşum"
+      AspectType.SEXTILE -> "Altmışlık"
+      AspectType.SQUARE -> "Kare"
+      AspectType.TRINE -> "Üçgen"
+      AspectType.OPPOSITION -> "Karşıt"
+    }
+    "ms" -> when (aspect) {
+      AspectType.CONJUNCTION -> "Iqtiran"
+      AspectType.SEXTILE -> "Tasdis (60°)"
+      AspectType.SQUARE -> "Tarbi' (90°)"
+      AspectType.TRINE -> "Tathlith (120°)"
+      AspectType.OPPOSITION -> "Muqabalah (180°)"
+    }
+    "ur" -> when (aspect) {
+      AspectType.CONJUNCTION -> "قران"
+      AspectType.SEXTILE -> "تسدیس"
+      AspectType.SQUARE -> "تربیع"
+      AspectType.TRINE -> "تثلیث"
+      AspectType.OPPOSITION -> "مقابلہ"
+    }
+    "ha" -> when (aspect) {
+      AspectType.CONJUNCTION -> "Haɗuwa (0°)"
+      AspectType.SEXTILE -> "Tasdis (60°)"
+      AspectType.SQUARE -> "Tarbi'i (90°)"
+      AspectType.TRINE -> "Taslis (120°)"
+      AspectType.OPPOSITION -> "Muqabala (180°)"
+    }
+    "yo" -> when (aspect) {
+      AspectType.CONJUNCTION -> "Ìpàdé (0°)"
+      AspectType.SEXTILE -> "Sextile (60°)"
+      AspectType.SQUARE -> "Square (90°)"
+      AspectType.TRINE -> "Trine (120°)"
+      AspectType.OPPOSITION -> "Ìdojúkọ (180°)"
+    }
+    "zh" -> when (aspect) {
+      AspectType.CONJUNCTION -> "合相"
+      AspectType.SEXTILE -> "六分相"
+      AspectType.SQUARE -> "四分相"
+      AspectType.TRINE -> "三分相"
+      AspectType.OPPOSITION -> "对分相"
+    }
+    else -> when (aspect) {
+      AspectType.CONJUNCTION -> "Conjunction"
+      AspectType.SEXTILE -> "Sextile"
+      AspectType.SQUARE -> "Square"
+      AspectType.TRINE -> "Trine"
+      AspectType.OPPOSITION -> "Opposition"
+    }
+  }
+
   fun stringsFor(code: String): LocalizedStrings = when (code) {
     "ar" -> LocalizedStrings(
       languageCode = "ar",
@@ -455,6 +558,18 @@ object AppLocalization {
       toggleThemeLabel = "تبديل المظهر الفاتح/الداكن",
       selectedLabel = "محدد",
       divineNameLabel = "الاسم",
+      moonriseLabel = "شروق القمر",
+      moonsetLabel = "غروب القمر",
+      nextMoonriseLabel = "شروق القمر القادم",
+      noMoonriseTodayLabel = "لا شروق للقمر اليوم",
+      mansionOrigin5TaurusLabel = "يبدأ من ٥° الثور (٣٥°)",
+      surahAspectTableTitle = "جدول الاتصالات الفلكية للسور (١١٤)",
+      namesAspectTableTitle = "جدول الاتصالات الفلكية للأسماء الحسنى (٩٩)",
+      waxingAspectLabel = "متقدم (+)",
+      waningAspectLabel = "متراجع (-)",
+      aspectLabel = "الاتصال",
+      degreesLabel = "الدرجات",
+      cycleStartAnchorLabel = "بداية الدورة اليومية",
     )
     "fr" -> LocalizedStrings(
       languageCode = "fr",
@@ -521,6 +636,18 @@ object AppLocalization {
       toggleThemeLabel = "Changer le thème",
       selectedLabel = "Sélectionné",
       divineNameLabel = "Nom",
+      moonriseLabel = "Lever de Lune",
+      moonsetLabel = "Coucher de Lune",
+      nextMoonriseLabel = "Prochain lever de Lune",
+      noMoonriseTodayLabel = "Pas de lever aujourd'hui",
+      mansionOrigin5TaurusLabel = "Début à 5° Taureau (35°)",
+      surahAspectTableTitle = "Table des Aspects des Sourates (114)",
+      namesAspectTableTitle = "Table des Aspects des 99 Noms (99)",
+      waxingAspectLabel = "Avant (+)",
+      waningAspectLabel = "Arrière (-)",
+      aspectLabel = "Aspect",
+      degreesLabel = "Degrés",
+      cycleStartAnchorLabel = "Début du cycle",
     )
     "es" -> LocalizedStrings(
       languageCode = "es",
@@ -587,6 +714,18 @@ object AppLocalization {
       toggleThemeLabel = "Cambiar tema claro/oscuro",
       selectedLabel = "Seleccionado",
       divineNameLabel = "Nombre",
+      moonriseLabel = "Salida lunar",
+      moonsetLabel = "Puesta lunar",
+      nextMoonriseLabel = "Próxima salida lunar",
+      noMoonriseTodayLabel = "Sin salida hoy",
+      mansionOrigin5TaurusLabel = "Inicia en 5° Tauro (35°)",
+      surahAspectTableTitle = "Tabla de Aspectos de Suras (114)",
+      namesAspectTableTitle = "Tabla de Aspectos de 99 Nombres (99)",
+      waxingAspectLabel = "Avance (+)",
+      waningAspectLabel = "Retroceso (-)",
+      aspectLabel = "Aspecto",
+      degreesLabel = "Grados",
+      cycleStartAnchorLabel = "Inicio del ciclo",
     )
     "tr" -> LocalizedStrings(
       languageCode = "tr",
@@ -653,6 +792,18 @@ object AppLocalization {
       toggleThemeLabel = "Temayı değiştir",
       selectedLabel = "Seçili",
       divineNameLabel = "İsim",
+      moonriseLabel = "Ay Doğuşu",
+      moonsetLabel = "Ay Batışı",
+      nextMoonriseLabel = "Sonraki Ay Doğuşu",
+      noMoonriseTodayLabel = "Bugün doğuş yok",
+      mansionOrigin5TaurusLabel = "5° Boğa burcundan başlar (35°)",
+      surahAspectTableTitle = "Sureler Açı Tablosu (114)",
+      namesAspectTableTitle = "99 Esma Açı Tablosu (99)",
+      waxingAspectLabel = "İleri (+)",
+      waningAspectLabel = "Geri (-)",
+      aspectLabel = "Açı",
+      degreesLabel = "Derece",
+      cycleStartAnchorLabel = "Döngü Başlangıcı",
     )
     "ms" -> LocalizedStrings(
       languageCode = "ms",
@@ -719,6 +870,18 @@ object AppLocalization {
       toggleThemeLabel = "Tukar tema cerah/gelap",
       selectedLabel = "Dipilih",
       divineNameLabel = "Nama",
+      moonriseLabel = "Terbit Bulan",
+      moonsetLabel = "Terbenam Bulan",
+      nextMoonriseLabel = "Terbit Bulan Seterusnya",
+      noMoonriseTodayLabel = "Tiada terbit hari ini",
+      mansionOrigin5TaurusLabel = "Bermula dari 5° Taurus (35°)",
+      surahAspectTableTitle = "Jadual Aspek Surah (114)",
+      namesAspectTableTitle = "Jadual Aspek 99 Nama (99)",
+      waxingAspectLabel = "Ke Hadapan (+)",
+      waningAspectLabel = "Ke Belakang (-)",
+      aspectLabel = "Aspek",
+      degreesLabel = "Darjah",
+      cycleStartAnchorLabel = "Permulaan Kitaran",
     )
     "ur" -> LocalizedStrings(
       languageCode = "ur",
@@ -785,6 +948,18 @@ object AppLocalization {
       toggleThemeLabel = "تھیم تبدیل کریں",
       selectedLabel = "منتخب",
       divineNameLabel = "اسم",
+      moonriseLabel = "طلوعِ قمر",
+      moonsetLabel = "غروبِ قمر",
+      nextMoonriseLabel = "اگلا طلوعِ قمر",
+      noMoonriseTodayLabel = "آج طلوعِ قمر نہیں",
+      mansionOrigin5TaurusLabel = "٥° ثور (٣٥°) سے آغاز",
+      surahAspectTableTitle = "سورتوں کی فلکی نظرات کا جدول (۱۱۴)",
+      namesAspectTableTitle = "اسماء الحسنیٰ کی نظرات کا جدول (۹۹)",
+      waxingAspectLabel = "آگے (+)",
+      waningAspectLabel = "پیچھے (-)",
+      aspectLabel = "نظر",
+      degreesLabel = "درجات",
+      cycleStartAnchorLabel = "دورے کا آغاز",
     )
     "ha" -> LocalizedStrings(
       languageCode = "ha",
@@ -851,6 +1026,18 @@ object AppLocalization {
       toggleThemeLabel = "Canja haske/duhu",
       selectedLabel = "Zaɓaɓɓe",
       divineNameLabel = "Suna",
+      moonriseLabel = "Fitowar Wata",
+      moonsetLabel = "Faɗuwar Wata",
+      nextMoonriseLabel = "Fitowar Wata na Gaba",
+      noMoonriseTodayLabel = "Babu fitowa yau",
+      mansionOrigin5TaurusLabel = "Yana farawa daga 5° Taurus (35°)",
+      surahAspectTableTitle = "Teburin Kusurwoyin Surori (114)",
+      namesAspectTableTitle = "Teburin Kusurwoyin Sunaye 99",
+      waxingAspectLabel = "Gaba (+)",
+      waningAspectLabel = "Baya (-)",
+      aspectLabel = "Kusurwa",
+      degreesLabel = "Digiri",
+      cycleStartAnchorLabel = "Farkon Zagaye",
     )
     "yo" -> LocalizedStrings(
       languageCode = "yo",
@@ -917,6 +1104,18 @@ object AppLocalization {
       toggleThemeLabel = "Yí àwọ̀ padà",
       selectedLabel = "A yàn",
       divineNameLabel = "Orúkọ",
+      moonriseLabel = "Ìyọ Oṣùpá",
+      moonsetLabel = "Ìwọ Oṣùpá",
+      nextMoonriseLabel = "Ìyọ Oṣùpá Tókàn",
+      noMoonriseTodayLabel = "Kò sí ìyọ òní",
+      mansionOrigin5TaurusLabel = "Bẹ̀rẹ̀ láti 5° Taurus (35°)",
+      surahAspectTableTitle = "Tábìlì Ìbáṣepọ̀ Súra (114)",
+      namesAspectTableTitle = "Tábìlì Ìbáṣepọ̀ Orúkọ 99",
+      waxingAspectLabel = "Síwájú (+)",
+      waningAspectLabel = "Sẹ́yìn (-)",
+      aspectLabel = "Ìbáṣepọ̀",
+      degreesLabel = "Ìwọ̀n",
+      cycleStartAnchorLabel = "Ìbẹ̀rẹ̀ Àyíká",
     )
     "zh" -> LocalizedStrings(
       languageCode = "zh",
@@ -983,6 +1182,18 @@ object AppLocalization {
       toggleThemeLabel = "切换深浅主题",
       selectedLabel = "已选",
       divineNameLabel = "尊名",
+      moonriseLabel = "月出",
+      moonsetLabel = "月落",
+      nextMoonriseLabel = "下次月出",
+      noMoonriseTodayLabel = "今日无月出",
+      mansionOrigin5TaurusLabel = "起自金牛座 5° (35°)",
+      surahAspectTableTitle = "古兰经章相位表 (114)",
+      namesAspectTableTitle = "九十九尊名相位表 (99)",
+      waxingAspectLabel = "顺行 (+)",
+      waningAspectLabel = "逆行 (-)",
+      aspectLabel = "相位",
+      degreesLabel = "度数",
+      cycleStartAnchorLabel = "周期起点",
     )
     else -> LocalizedStrings(
       languageCode = "en",
@@ -1049,6 +1260,18 @@ object AppLocalization {
       toggleThemeLabel = "Toggle Light/Dark theme",
       selectedLabel = "Selected",
       divineNameLabel = "Name",
+      moonriseLabel = "Moonrise",
+      moonsetLabel = "Moonset",
+      nextMoonriseLabel = "Next Moonrise",
+      noMoonriseTodayLabel = "No Moonrise Today",
+      mansionOrigin5TaurusLabel = "Starts from 5° Taurus (35°)",
+      surahAspectTableTitle = "Qur'an Surah Aspect Table (114)",
+      namesAspectTableTitle = "99 Names of Allah Aspect Table (99)",
+      waxingAspectLabel = "Forward (+)",
+      waningAspectLabel = "Backward (-)",
+      aspectLabel = "Aspect",
+      degreesLabel = "Degrees",
+      cycleStartAnchorLabel = "Cycle Start",
     )
   }
 

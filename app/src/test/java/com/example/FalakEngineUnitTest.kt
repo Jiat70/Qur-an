@@ -4,7 +4,10 @@ import com.example.data.AsmaUlHusnaCatalog
 import com.example.data.LunarMansionsCatalog
 import com.example.data.SurahCatalog
 import com.example.domain.AbjadCalculator
+import com.example.domain.AspectEngine
+import com.example.domain.AspectType
 import com.example.domain.AstronomyEngine
+import com.example.domain.CycleStartAnchor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -156,5 +159,140 @@ class FalakEngineUnitTest {
 
     val byTz = com.example.data.WorldLocationsCatalog.findByTimeZone("Africa/Lagos")
     assertEquals("Nigeria", byTz.country)
+  }
+
+  @Test
+  fun lunarMansionsStartFrom5DegreesTaurusAndComputeMoonrise() {
+    assertEquals(35.0, AstronomyEngine.MANSION_START_DEG, 1e-6)
+    val firstMansion = LunarMansionsCatalog.getByIndex(1)
+    val lastMansion = LunarMansionsCatalog.getByIndex(28)
+    assertEquals(35.0, firstMansion.startDegree, 1e-6)
+    assertEquals("Taurus", firstMansion.siderealSign)
+    assertEquals(35.0, lastMansion.endDegree, 1e-4)
+
+    val makkahZone = ZoneId.of("Asia/Riyadh")
+    val date = LocalDate.of(2026, 12, 16)
+    val instant = ZonedDateTime.of(date, LocalTime.of(10, 0), makkahZone).toInstant().toEpochMilli()
+    val moonriseMakkah = AstronomyEngine.computeMoonriseTiming(
+      date = date,
+      referenceInstantMillis = instant,
+      latitude = 21.4225,
+      longitude = 39.8262,
+      zoneId = makkahZone,
+    )
+    assertTrue(moonriseMakkah.nextMoonriseMillis >= instant)
+    assertTrue(moonriseMakkah.todayMoonriseMillis != null || moonriseMakkah.nextMoonriseMillis > instant)
+
+    val lagosZone = ZoneId.of("Africa/Lagos")
+    val lagosInstant = ZonedDateTime.of(date, LocalTime.of(9, 0), lagosZone).toInstant().toEpochMilli()
+    val moonriseLagos = AstronomyEngine.computeMoonriseTiming(
+      date = date,
+      referenceInstantMillis = lagosInstant,
+      latitude = 6.5244,
+      longitude = 3.3792,
+      zoneId = lagosZone,
+    )
+    assertTrue(moonriseLagos.nextMoonriseMillis >= lagosInstant)
+  }
+
+  @Test
+  fun separateAspectTablesComputeConjunctionSextileSquareTrineOpposition() {
+    // 114 Qur'an Surahs centered on Surah 1 (Al-Fatihah)
+    val surahAspects = AspectEngine.computeAspectTable(centerIndex = 1, totalItems = 114)
+    assertEquals(5, surahAspects.size)
+
+    val sConj = surahAspects.first { it.aspect == AspectType.CONJUNCTION }
+    assertEquals(1, sConj.waxingIndex)
+    assertEquals(1, sConj.waningIndex)
+
+    val sSext = surahAspects.first { it.aspect == AspectType.SEXTILE }
+    assertEquals(20, sSext.waxingIndex) // 1 + 19
+    assertEquals(96, sSext.waningIndex) // 114 + 1 - 19 = 96
+    assertEquals(60.0, sSext.actualAngleDeg, 1e-6)
+
+    val sSquare = surahAspects.first { it.aspect == AspectType.SQUARE }
+    assertEquals(30, sSquare.waxingIndex) // 1 + 29
+    assertEquals(86, sSquare.waningIndex) // 114 + 1 - 29 = 86
+
+    val sTrine = surahAspects.first { it.aspect == AspectType.TRINE }
+    assertEquals(39, sTrine.waxingIndex) // 1 + 38
+    assertEquals(77, sTrine.waningIndex) // 114 + 1 - 38 = 77
+    assertEquals(120.0, sTrine.actualAngleDeg, 1e-6)
+
+    val sOpp = surahAspects.first { it.aspect == AspectType.OPPOSITION }
+    assertEquals(58, sOpp.waxingIndex) // 1 + 57
+    assertEquals(58, sOpp.waningIndex)
+    assertEquals(180.0, sOpp.actualAngleDeg, 1e-6)
+
+    // 99 Names of Allah centered on Name 1 (الرحمن)
+    val nameAspects = AspectEngine.computeAspectTable(centerIndex = 1, totalItems = 99)
+    assertEquals(5, nameAspects.size)
+
+    val nConj = nameAspects.first { it.aspect == AspectType.CONJUNCTION }
+    assertEquals(1, nConj.waxingIndex)
+    assertEquals(1, nConj.waningIndex)
+
+    val nSext = nameAspects.first { it.aspect == AspectType.SEXTILE }
+    assertEquals(18, nSext.waxingIndex) // 1 + 17
+    assertEquals(83, nSext.waningIndex) // 99 + 1 - 17 = 83
+
+    val nSquare = nameAspects.first { it.aspect == AspectType.SQUARE }
+    assertEquals(26, nSquare.waxingIndex) // 1 + 25
+    assertEquals(75, nSquare.waningIndex) // 99 + 1 - 25 = 75
+
+    val nTrine = nameAspects.first { it.aspect == AspectType.TRINE }
+    assertEquals(34, nTrine.waxingIndex) // 1 + 33
+    assertEquals(67, nTrine.waningIndex) // 99 + 1 - 33 = 67
+    assertEquals(120.0, nTrine.actualAngleDeg, 1e-6)
+
+    val nOpp = nameAspects.first { it.aspect == AspectType.OPPOSITION }
+    assertEquals(50, nOpp.waxingIndex) // 1 + 49
+    assertEquals(51, nOpp.waningIndex) // 99 + 1 - 49 = 51
+
+    // Arabic localization check for new strings
+    val ar = com.example.localization.AppLocalization.stringsFor("ar")
+    assertEquals("اقتران", ar.aspectName(AspectType.CONJUNCTION))
+    assertEquals("تثليث", ar.aspectName(AspectType.TRINE))
+    assertEquals("مقابلة", ar.aspectName(AspectType.OPPOSITION))
+    assertEquals("شروق القمر", ar.moonriseLabel)
+  }
+
+  @Test
+  fun selectableSunriseAndMoonriseAnchorsProduceValidCycleBounds() {
+    val zone = ZoneId.of("Africa/Lagos")
+    val instant = ZonedDateTime.of(2026, 12, 16, 14, 0, 0, 0, zone).toInstant().toEpochMilli()
+
+    val sunriseTiming = AstronomyEngine.computePlanetaryTiming(
+      instantMillis = instant,
+      latitude = 6.5244,
+      longitude = 3.3792,
+      zoneId = zone,
+      anchor = CycleStartAnchor.SUNRISE,
+    )
+    val moonriseTiming = AstronomyEngine.computePlanetaryTiming(
+      instantMillis = instant,
+      latitude = 6.5244,
+      longitude = 3.3792,
+      zoneId = zone,
+      anchor = CycleStartAnchor.MOONRISE,
+    )
+
+    assertEquals(24, sunriseTiming.all24Hours.size)
+    assertEquals(24, moonriseTiming.all24Hours.size)
+    assertTrue(instant in moonriseTiming.sunriseMillis until moonriseTiming.nextSunriseMillis)
+    assertTrue(moonriseTiming.sunriseMillis != sunriseTiming.sunriseMillis)
+
+    val moonYearBounds = AstronomyEngine.computeHijriYearBounds(
+      instantMillis = instant,
+      latitude = 6.5244,
+      longitude = 3.3792,
+      zoneId = zone,
+      anchor = CycleStartAnchor.MOONRISE,
+    )
+    assertTrue(instant in moonYearBounds.startMillis until moonYearBounds.endMillis)
+
+    val en = com.example.localization.AppLocalization.stringsFor("en")
+    assertTrue(en.dailyOriginLabel(CycleStartAnchor.SUNRISE).contains(en.sunriseLabel))
+    assertTrue(en.dailyOriginLabel(CycleStartAnchor.MOONRISE).contains(en.moonriseLabel))
   }
 }

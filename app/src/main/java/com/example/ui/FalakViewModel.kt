@@ -21,8 +21,12 @@ import com.example.data.WorldLocationsCatalog
 import com.example.data.local.SurahCacheDatabase
 import com.example.domain.AbjadCalculator
 import com.example.domain.AbjadResult
+import com.example.domain.AspectEngine
+import com.example.domain.AspectTableRow
 import com.example.domain.AstronomyEngine
 import com.example.domain.CycleSlice
+import com.example.domain.CycleStartAnchor
+import com.example.domain.MoonriseTiming
 import com.example.domain.PlanetaryTiming
 import com.example.domain.SiderealMoonState
 import kotlinx.coroutines.delay
@@ -53,11 +57,18 @@ data class FalakUiState(
   val yearlyNameSlice: CycleSlice,
   val yearlyName: DivineName,
   val siderealMoon: SiderealMoonState,
+  val todaySolarSunriseMillis: Long,
+  val todaySolarSunsetMillis: Long,
+  val moonriseTiming: MoonriseTiming,
   val currentMansion: LunarMansionInfo,
   val dailySurahWindows: List<Pair<Long, Long>>,
   val yearlySurahWindows: List<Pair<Long, Long>>,
   val dailyNameWindows: List<Pair<Long, Long>>,
   val yearlyNameWindows: List<Pair<Long, Long>>,
+  val dailySurahAspects: List<AspectTableRow>,
+  val yearlySurahAspects: List<AspectTableRow>,
+  val dailyNameAspects: List<AspectTableRow>,
+  val yearlyNameAspects: List<AspectTableRow>,
   val surahTextStates: Map<Int, SurahTextState> = emptyMap(),
   val customAbjadInput: String = "رفيع درجة ودود",
   val customAbjadResult: AbjadResult = AbjadCalculator.calculate("رفيع درجة ودود", includeAl = true),
@@ -74,16 +85,6 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
     dao = SurahCacheDatabase.getInstance(application).surahCacheDao(),
   )
 
-  private val _uiState = MutableStateFlow(
-    computeState(
-      settings = UserSettings(),
-      location = WorldLocationsCatalog.findByTimeZone(ZoneId.systemDefault().id),
-      isLive = true,
-      instantMillis = System.currentTimeMillis(),
-    )
-  )
-  val uiState: StateFlow<FalakUiState> = _uiState.asStateFlow()
-
   private var cachedSettings = UserSettings()
   private var cachedLocation = WorldLocationsCatalog.findByTimeZone(ZoneId.systemDefault().id)
   private var isLiveMode = true
@@ -93,9 +94,25 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
   private var cachedYearlySurahWindows: List<Pair<Long, Long>> = emptyList()
   private var cachedDailyNameWindows: List<Pair<Long, Long>> = emptyList()
   private var cachedYearlyNameWindows: List<Pair<Long, Long>> = emptyList()
+  private var lastMoonriseKey: String = ""
+  private var cachedMoonriseTiming: MoonriseTiming? = null
+  private var lastPlanetaryKey: String = ""
+  private var cachedPlanetaryTiming: PlanetaryTiming? = null
+  private var lastHijriKey: String = ""
+  private var cachedHijriBounds: AstronomyEngine.HijriYearBounds? = null
   private var isDetectingLocationFlag = false
   private var locationPermissionDeniedFlag = false
   private var prefsLoadedFlag = false
+
+  private val _uiState = MutableStateFlow(
+    computeState(
+      settings = UserSettings(),
+      location = WorldLocationsCatalog.findByTimeZone(ZoneId.systemDefault().id),
+      isLive = true,
+      instantMillis = System.currentTimeMillis(),
+    )
+  )
+  val uiState: StateFlow<FalakUiState> = _uiState.asStateFlow()
 
   init {
     viewModelScope.launch {
@@ -156,19 +173,49 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
     customResult: AbjadResult = AbjadCalculator.calculate("رفيع درجة ودود", includeAl = true),
   ): FalakUiState {
     val zoneId = runCatching { ZoneId.of(location.timeZoneId) }.getOrElse { ZoneId.systemDefault() }
-    val planetary = AstronomyEngine.computePlanetaryTiming(
-      instantMillis = instantMillis,
-      latitude = location.latitude,
-      longitude = location.longitude,
-      zoneId = zoneId,
-    )
+    val anchor = settings.cycleStartAnchor
 
-    val hijriBounds = AstronomyEngine.computeHijriYearBounds(
-      instantMillis = instantMillis,
-      latitude = location.latitude,
-      longitude = location.longitude,
-      zoneId = zoneId,
-    )
+    val planetaryCacheKey = "${location.city}_${location.latitude}_${location.longitude}_${anchor.name}"
+    val existingPlanetary = cachedPlanetaryTiming
+    val planetary = if (
+      planetaryCacheKey == lastPlanetaryKey &&
+      existingPlanetary != null &&
+      instantMillis >= existingPlanetary.sunriseMillis &&
+      instantMillis < existingPlanetary.nextSunriseMillis
+    ) {
+      val updatedHour = existingPlanetary.all24Hours.firstOrNull {
+        instantMillis >= it.startTimeMillis && instantMillis < it.endTimeMillis
+      } ?: existingPlanetary.all24Hours.last()
+      existingPlanetary.copy(currentHour = updatedHour)
+    } else {
+      lastPlanetaryKey = planetaryCacheKey
+      AstronomyEngine.computePlanetaryTiming(
+        instantMillis = instantMillis,
+        latitude = location.latitude,
+        longitude = location.longitude,
+        zoneId = zoneId,
+        anchor = anchor,
+      ).also { cachedPlanetaryTiming = it }
+    }
+
+    val existingHijri = cachedHijriBounds
+    val hijriBounds = if (
+      planetaryCacheKey == lastHijriKey &&
+      existingHijri != null &&
+      instantMillis >= existingHijri.startMillis &&
+      instantMillis < existingHijri.endMillis
+    ) {
+      existingHijri
+    } else {
+      lastHijriKey = planetaryCacheKey
+      AstronomyEngine.computeHijriYearBounds(
+        instantMillis = instantMillis,
+        latitude = location.latitude,
+        longitude = location.longitude,
+        zoneId = zoneId,
+        anchor = anchor,
+      ).also { cachedHijriBounds = it }
+    }
 
     val dailySurahSlice = AstronomyEngine.computeDailyCycle(
       instantMillis = instantMillis,
@@ -199,7 +246,33 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
     val moon = AstronomyEngine.computeSiderealMoon(instantMillis)
     val currentMansion = LunarMansionsCatalog.getByIndex(moon.mansionIndex)
 
-    val scheduleKey = "${location.city}_${planetary.planetaryDayDate}_${hijriBounds.hijriYear}"
+    val civilDate = Instant.ofEpochMilli(instantMillis).atZone(zoneId).toLocalDate()
+    val (todaySolarRise, todaySolarSet) = AstronomyEngine.computeSunriseSunset(
+      date = civilDate,
+      latitude = location.latitude,
+      longitude = location.longitude,
+      zoneId = zoneId,
+    )
+    val moonriseKey = "${location.city}_${location.latitude}_${location.longitude}_$civilDate"
+    val existingMoonrise = cachedMoonriseTiming
+    val moonriseTiming = if (
+      moonriseKey == lastMoonriseKey &&
+      existingMoonrise != null &&
+      instantMillis < existingMoonrise.nextMoonriseMillis
+    ) {
+      existingMoonrise
+    } else {
+      lastMoonriseKey = moonriseKey
+      AstronomyEngine.computeMoonriseTiming(
+        date = civilDate,
+        referenceInstantMillis = instantMillis,
+        latitude = location.latitude,
+        longitude = location.longitude,
+        zoneId = zoneId,
+      ).also { cachedMoonriseTiming = it }
+    }
+
+    val scheduleKey = "${location.city}_${planetary.planetaryDayDate}_${hijriBounds.hijriYear}_${anchor.name}"
     if (scheduleKey != lastScheduleKey) {
       lastScheduleKey = scheduleKey
       cachedDailySurahWindows = AstronomyEngine.computeAllDailyWindows(
@@ -215,6 +288,11 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
         hijriBounds.startMillis, hijriBounds.endMillis, 99
       )
     }
+
+    val dailySurahAspects = AspectEngine.computeAspectTable(dailySurahSlice.index, 114)
+    val yearlySurahAspects = AspectEngine.computeAspectTable(yearlySurahSlice.index, 114)
+    val dailyNameAspects = AspectEngine.computeAspectTable(dailyNameSlice.index, 99)
+    val yearlyNameAspects = AspectEngine.computeAspectTable(yearlyNameSlice.index, 99)
 
     return FalakUiState(
       settings = settings,
@@ -232,11 +310,18 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
       yearlyNameSlice = yearlyNameSlice,
       yearlyName = AsmaUlHusnaCatalog.getByNumber(yearlyNameSlice.index),
       siderealMoon = moon,
+      todaySolarSunriseMillis = todaySolarRise,
+      todaySolarSunsetMillis = todaySolarSet,
+      moonriseTiming = moonriseTiming,
       currentMansion = currentMansion,
       dailySurahWindows = cachedDailySurahWindows,
       yearlySurahWindows = cachedYearlySurahWindows,
       dailyNameWindows = cachedDailyNameWindows,
       yearlyNameWindows = cachedYearlyNameWindows,
+      dailySurahAspects = dailySurahAspects,
+      yearlySurahAspects = yearlySurahAspects,
+      dailyNameAspects = dailyNameAspects,
+      yearlyNameAspects = yearlyNameAspects,
       surahTextStates = existingTextStates,
       customAbjadInput = customInput,
       customAbjadResult = customResult,
@@ -289,6 +374,10 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
 
   fun setDarkTheme(dark: Boolean) {
     viewModelScope.launch { prefsRepo.setDarkTheme(dark) }
+  }
+
+  fun setCycleStartAnchor(anchor: CycleStartAnchor) {
+    viewModelScope.launch { prefsRepo.setCycleStartAnchor(anchor) }
   }
 
   fun setCustomDateTime(date: LocalDate, time: LocalTime) {

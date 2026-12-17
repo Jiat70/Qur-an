@@ -62,8 +62,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.domain.CycleStartAnchor
 import com.example.localization.AppLocalization
 import com.example.ui.FalakViewModel
+import com.example.ui.components.CycleAnchorSelectorBar
 import com.example.ui.components.DateTimePickerFlow
 import com.example.ui.components.LanguagePickerSheet
 import com.example.ui.components.LocationPickerSheet
@@ -139,6 +141,7 @@ class MainActivity : ComponentActivity() {
           onApplyDateTime = viewModel::setCustomDateTime,
           onResetToLive = viewModel::resetToLive,
           onToggleTheme = { viewModel.setDarkTheme(!state.settings.darkTheme) },
+          onSelectCycleAnchor = viewModel::setCycleStartAnchor,
           onRequestLoadSurah = viewModel::ensureSurahLoaded,
           onChangeArabicFontSize = viewModel::setArabicFontSize,
           onUpdateCustomAbjad = viewModel::updateCustomAbjadInput,
@@ -157,6 +160,7 @@ private fun SeawayFalakApp(
   onApplyDateTime: (java.time.LocalDate, java.time.LocalTime) -> Unit,
   onResetToLive: () -> Unit,
   onToggleTheme: () -> Unit,
+  onSelectCycleAnchor: (CycleStartAnchor) -> Unit,
   onRequestLoadSurah: (Int) -> Unit,
   onChangeArabicFontSize: (Float) -> Unit,
   onUpdateCustomAbjad: (String) -> Unit,
@@ -284,6 +288,15 @@ private fun SeawayFalakApp(
                 onOpenLocationPicker = { showLocationSheet = true },
                 onOpenDateTimePicker = { showDateTimePicker = true },
                 onToggleTheme = onToggleTheme,
+              )
+
+              CycleAnchorSelectorBar(
+                strings = strings,
+                selectedAnchor = state.settings.cycleStartAnchor,
+                todaySunriseMillis = state.todaySolarSunriseMillis,
+                moonriseTiming = state.moonriseTiming,
+                zoneId = zoneId,
+                onSelectAnchor = onSelectCycleAnchor,
               )
 
               when (currentTab) {

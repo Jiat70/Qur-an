@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.domain.CycleStartAnchor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -23,6 +24,7 @@ data class UserSettings(
   val isAutoLocation: Boolean = true,
   val arabicFontSizeSp: Float = 26f,
   val darkTheme: Boolean = true,
+  val cycleStartAnchor: CycleStartAnchor = CycleStartAnchor.SUNRISE,
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -37,9 +39,12 @@ class UserPreferencesRepository(private val context: Context) {
     val IS_AUTO_LOCATION = booleanPreferencesKey("is_auto_location")
     val ARABIC_FONT_SIZE = floatPreferencesKey("arabic_font_size")
     val DARK_THEME = booleanPreferencesKey("dark_theme")
+    val CYCLE_START_ANCHOR = stringPreferencesKey("cycle_start_anchor")
   }
 
   val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
+    val anchorName = prefs[Keys.CYCLE_START_ANCHOR] ?: CycleStartAnchor.SUNRISE.name
+    val anchor = runCatching { CycleStartAnchor.valueOf(anchorName) }.getOrDefault(CycleStartAnchor.SUNRISE)
     UserSettings(
       languageCode = prefs[Keys.LANGUAGE_CODE] ?: "en",
       country = prefs[Keys.COUNTRY] ?: WorldLocationsCatalog.defaultCity.country,
@@ -51,6 +56,7 @@ class UserPreferencesRepository(private val context: Context) {
       isAutoLocation = prefs[Keys.IS_AUTO_LOCATION] ?: true,
       arabicFontSizeSp = prefs[Keys.ARABIC_FONT_SIZE] ?: 26f,
       darkTheme = prefs[Keys.DARK_THEME] ?: true,
+      cycleStartAnchor = anchor,
     )
   }
 
@@ -92,5 +98,9 @@ class UserPreferencesRepository(private val context: Context) {
 
   suspend fun setDarkTheme(dark: Boolean) {
     context.dataStore.edit { it[Keys.DARK_THEME] = dark }
+  }
+
+  suspend fun setCycleStartAnchor(anchor: CycleStartAnchor) {
+    context.dataStore.edit { it[Keys.CYCLE_START_ANCHOR] = anchor.name }
   }
 }

@@ -45,6 +45,7 @@ import com.example.localization.LocalizedStrings
 import com.example.ui.FalakUiState
 import com.example.ui.TimeFormatting
 import com.example.ui.components.SurahArabicReaderBody
+import com.example.ui.components.SurahAspectTableCard
 import com.example.ui.components.SurahMovementCard
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -61,6 +62,8 @@ fun SurahsScreen(
 ) {
   var dailyExpanded by rememberSaveable { mutableStateOf(false) }
   var yearlyExpanded by rememberSaveable { mutableStateOf(false) }
+  var isAspectExpanded by rememberSaveable { mutableStateOf(false) }
+  var isAspectYearly by rememberSaveable { mutableStateOf(false) }
   var allSurahsDropdownExpanded by rememberSaveable { mutableStateOf(true) }
   var searchQuery by rememberSaveable { mutableStateOf("") }
   var selectedSurahToRead by rememberSaveable { mutableStateOf<Int?>(state.dailySurah.number) }
@@ -77,10 +80,12 @@ fun SurahsScreen(
     }
   }
 
-  val dailyOrigin = "☀ ${strings.sunriseLabel} → ${strings.sunriseLabel}"
+  val anchor = state.settings.cycleStartAnchor
+  val dailyOrigin = strings.dailyOriginLabel(anchor)
   val yearlyOrigin = strings.yearlyOriginLabel(
     state.hijriYearBounds.hijriYear,
     state.hijriYearBounds.startDate.toString(),
+    anchor,
   )
 
   Column(
@@ -121,6 +126,22 @@ fun SurahsScreen(
       onChangeArabicFontSize = onChangeArabicFontSize,
       testTagPrefix = "surah_tab_yearly",
       cycleOriginLabel = yearlyOrigin,
+    )
+
+    SurahAspectTableCard(
+      dailySurah = state.dailySurah,
+      yearlySurah = state.yearlySurah,
+      dailyAspects = state.dailySurahAspects,
+      yearlyAspects = state.yearlySurahAspects,
+      dailyWindows = state.dailySurahWindows,
+      yearlyWindows = state.yearlySurahWindows,
+      isYearlySelected = isAspectYearly,
+      onSelectCycle = { isAspectYearly = it },
+      isExpanded = isAspectExpanded,
+      onToggleExpand = { isAspectExpanded = !isAspectExpanded },
+      zoneId = zoneId,
+      strings = strings,
+      testTagPrefix = "surahs_tab_aspect",
     )
 
     // Touchable Dropdown for all 114 Surahs

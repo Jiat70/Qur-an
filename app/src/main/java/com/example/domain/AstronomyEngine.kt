@@ -80,6 +80,24 @@ data class SiderealMoonState(
   val isWaxing: Boolean,
 )
 
+enum class CycleStartAnchor {
+  SUNRISE,
+  MOONRISE,
+}
+
+data class MoonriseTiming(
+  val todayMoonriseMillis: Long?,
+  val todayMoonsetMillis: Long?,
+  val nextMoonriseMillis: Long,
+)
+
+data class MoonriseDayBounds(
+  val startMoonriseMillis: Long,
+  val moonsetBetweenMillis: Long,
+  val nextMoonriseMillis: Long,
+  val originDate: LocalDate,
+)
+
 data class CycleSlice(
   val index: Int, // 1-based (1..114 or 1..99)
   val startTimeMillis: Long,
@@ -91,6 +109,7 @@ object AstronomyEngine {
   private const val DEG_TO_RAD = PI / 180.0
   private const val RAD_TO_DEG = 180.0 / PI
   private const val MANSION_SPAN_DEG = 360.0 / 28.0 // 12.857142857142858°
+  const val MANSION_START_DEG = 35.0 // 5° Taurus (30° Aries + 5°)
 
   fun normalizeDeg(deg: Double): Double {
     var d = deg % 360.0
@@ -168,56 +187,65 @@ object AstronomyEngine {
 
   /**
    * Computes Planetary Day Ruler & all 24 Planetary Hours (12 Day + 12 Night)
-   * anchored strictly to the Sunrise-to-Sunrise astronomical day containing [instantMillis].
+   * anchored strictly to either Sunrise-to-Sunrise or Moonrise-to-Moonrise containing [instantMillis].
    */
   fun computePlanetaryTiming(
     instantMillis: Long,
     latitude: Double,
     longitude: Double,
     zoneId: ZoneId,
+    anchor: CycleStartAnchor = CycleStartAnchor.SUNRISE,
   ): PlanetaryTiming {
     val zdt = Instant.ofEpochMilli(instantMillis).atZone(zoneId)
     val civilDate = zdt.toLocalDate()
-    val (todayRise, todaySet) = computeSunriseSunset(civilDate, latitude, longitude, zoneId)
 
     val planetaryDate: LocalDate
-    val dayStartRise: Long
-    val dayEndSet: Long
-    val nextDayRise: Long
+    val dayStartMillis: Long
+    val dayEndMillis: Long
+    val nextDayStartMillis: Long
 
-    if (instantMillis < todayRise) {
-      // Before Sunrise -> still in yesterday's Planetary Day!
-      planetaryDate = civilDate.minusDays(1)
-      val (prevRise, prevSet) = computeSunriseSunset(planetaryDate, latitude, longitude, zoneId)
-      dayStartRise = prevRise
-      dayEndSet = prevSet
-      nextDayRise = todayRise
+    if (anchor == CycleStartAnchor.MOONRISE) {
+      val moonBounds = computeMoonriseDayBounds(instantMillis, latitude, longitude, zoneId)
+      planetaryDate = moonBounds.originDate
+      dayStartMillis = moonBounds.startMoonriseMillis
+      dayEndMillis = moonBounds.moonsetBetweenMillis
+      nextDayStartMillis = moonBounds.nextMoonriseMillis
     } else {
-      planetaryDate = civilDate
-      dayStartRise = todayRise
-      dayEndSet = todaySet
-      val (tomorrowRise, _) = computeSunriseSunset(civilDate.plusDays(1), latitude, longitude, zoneId)
-      nextDayRise = tomorrowRise
+      val (todayRise, todaySet) = computeSunriseSunset(civilDate, latitude, longitude, zoneId)
+      if (instantMillis < todayRise) {
+        // Before Sunrise -> still in yesterday's Planetary Day!
+        planetaryDate = civilDate.minusDays(1)
+        val (prevRise, prevSet) = computeSunriseSunset(planetaryDate, latitude, longitude, zoneId)
+        dayStartMillis = prevRise
+        dayEndMillis = prevSet
+        nextDayStartMillis = todayRise
+      } else {
+        planetaryDate = civilDate
+        dayStartMillis = todayRise
+        dayEndMillis = todaySet
+        val (tomorrowRise, _) = computeSunriseSunset(civilDate.plusDays(1), latitude, longitude, zoneId)
+        nextDayStartMillis = tomorrowRise
+      }
     }
 
     val dayRuler = Planet.forDayOfWeek(planetaryDate.dayOfWeek.value)
     val startChaldeanIdx = Planet.chaldeanOrder.indexOf(dayRuler)
 
-    val dayHourDuration = (dayEndSet - dayStartRise) / 12.0
-    val nightHourDuration = (nextDayRise - dayEndSet) / 12.0
+    val dayHourDuration = (dayEndMillis - dayStartMillis) / 12.0
+    val nightHourDuration = (nextDayStartMillis - dayEndMillis) / 12.0
 
     val all24 = ArrayList<PlanetaryHourInfo>(24)
     for (i in 0 until 24) {
       val isDay = i < 12
       val start = if (isDay) {
-        dayStartRise + (i * dayHourDuration).toLong()
+        dayStartMillis + (i * dayHourDuration).toLong()
       } else {
-        dayEndSet + ((i - 12) * nightHourDuration).toLong()
+        dayEndMillis + ((i - 12) * nightHourDuration).toLong()
       }
       val end = if (isDay) {
-        if (i == 11) dayEndSet else dayStartRise + ((i + 1) * dayHourDuration).toLong()
+        if (i == 11) dayEndMillis else dayStartMillis + ((i + 1) * dayHourDuration).toLong()
       } else {
-        if (i == 23) nextDayRise else dayEndSet + ((i - 11) * nightHourDuration).toLong()
+        if (i == 23) nextDayStartMillis else dayEndMillis + ((i - 11) * nightHourDuration).toLong()
       }
       val planet = Planet.chaldeanOrder[(startChaldeanIdx + i) % 7]
       all24.add(
@@ -238,9 +266,9 @@ object AstronomyEngine {
     return PlanetaryTiming(
       dayRuler = dayRuler,
       planetaryDayDate = planetaryDate,
-      sunriseMillis = dayStartRise,
-      sunsetMillis = dayEndSet,
-      nextSunriseMillis = nextDayRise,
+      sunriseMillis = dayStartMillis,
+      sunsetMillis = dayEndMillis,
+      nextSunriseMillis = nextDayStartMillis,
       currentHour = currentHour,
       all24Hours = all24,
     )
@@ -302,23 +330,38 @@ object AstronomyEngine {
   }
 
   /**
-   * Computes Hijri Year bounds starting strictly from 1st Al-Muharram at local Sunrise
-   * to the next year's 1st Al-Muharram at local Sunrise.
+   * Computes Hijri Year bounds starting strictly from 1st Al-Muharram at local Sunrise or Moonrise
+   * to the next year's 1st Al-Muharram at local Sunrise or Moonrise.
    */
   fun computeHijriYearBounds(
     instantMillis: Long,
     latitude: Double,
     longitude: Double,
     zoneId: ZoneId,
+    anchor: CycleStartAnchor = CycleStartAnchor.SUNRISE,
   ): HijriYearBounds {
-    val planetary = computePlanetaryTiming(instantMillis, latitude, longitude, zoneId)
+    val planetary = computePlanetaryTiming(instantMillis, latitude, longitude, zoneId, anchor)
     var hijriYear = gregorianToHijri(planetary.planetaryDayDate).first
+
+    fun firstMoonriseOnOrAfter(date: LocalDate): Long {
+      val startMs = ZonedDateTime.of(date, LocalTime.MIN, zoneId).toInstant().toEpochMilli()
+      return findNextMoonCrossing(startMs, 48 * 3_600_000L, latitude, longitude, rising = true)
+        ?: computeSunriseSunset(date, latitude, longitude, zoneId).first
+    }
 
     fun boundsFor(y: Int): HijriYearBounds {
       val startDate = hijriToGregorian(y, 1, 1)
       val endDate = hijriToGregorian(y + 1, 1, 1)
-      val startMs = computeSunriseSunset(startDate, latitude, longitude, zoneId).first
-      val endMs = computeSunriseSunset(endDate, latitude, longitude, zoneId).first
+      val startMs = if (anchor == CycleStartAnchor.MOONRISE) {
+        firstMoonriseOnOrAfter(startDate)
+      } else {
+        computeSunriseSunset(startDate, latitude, longitude, zoneId).first
+      }
+      val endMs = if (anchor == CycleStartAnchor.MOONRISE) {
+        firstMoonriseOnOrAfter(endDate)
+      } else {
+        computeSunriseSunset(endDate, latitude, longitude, zoneId).first
+      }
       return HijriYearBounds(y, startDate, endDate, startMs, endMs)
     }
 
@@ -414,12 +457,187 @@ object AstronomyEngine {
     }
   }
 
+  private fun moonAltitudeDiffDeg(
+    tMs: Long,
+    latitude: Double,
+    longitude: Double,
+  ): Double {
+    val (moonLon, moonLat, parallaxDeg, _) = computeLunarPosition(tMs)
+    val jd = toJulianDay(tMs)
+    val t = (jd - 2451545.0) / 36525.0
+    val eps = (23.4392911 - 0.0130042 * t) * DEG_TO_RAD
+    val lam = moonLon * DEG_TO_RAD
+    val bet = moonLat * DEG_TO_RAD
+
+    val sinDec = sin(bet) * cos(eps) + cos(bet) * sin(eps) * sin(lam)
+    val dec = asin(sinDec.coerceIn(-1.0, 1.0))
+    val raRad = atan2(sin(lam) * cos(eps) - tan(bet) * sin(eps), cos(lam))
+    val raDeg = normalizeDeg(raRad * RAD_TO_DEG)
+
+    val d0 = jd - 2451545.0
+    val gmst = normalizeDeg(280.46061837 + 360.98564736629 * d0 + 0.000387933 * t * t - t * t * t / 38710000.0)
+    val lstDeg = normalizeDeg(gmst + longitude)
+    val hourAngleRad = (lstDeg - raDeg) * DEG_TO_RAD
+    val latRad = latitude.coerceIn(-89.0, 89.0) * DEG_TO_RAD
+
+    val sinAlt = sin(latRad) * sin(dec) + cos(latRad) * cos(dec) * cos(hourAngleRad)
+    val altDeg = asin(sinAlt.coerceIn(-1.0, 1.0)) * RAD_TO_DEG
+    val h0Deg = 0.7275 * parallaxDeg - 0.566667
+    return altDeg - h0Deg
+  }
+
+  private fun bisectMoonCrossing(
+    tLow: Long,
+    tHigh: Long,
+    latitude: Double,
+    longitude: Double,
+    rising: Boolean,
+  ): Long {
+    var a = tLow
+    var b = tHigh
+    repeat(16) {
+      val mid = (a + b) / 2L
+      val valMid = moonAltitudeDiffDeg(mid, latitude, longitude)
+      if (rising) {
+        if (valMid < 0.0) a = mid else b = mid
+      } else {
+        if (valMid >= 0.0) a = mid else b = mid
+      }
+    }
+    return (a + b) / 2L
+  }
+
+  private fun findNextMoonCrossing(
+    startMillis: Long,
+    maxWindowMs: Long,
+    latitude: Double,
+    longitude: Double,
+    rising: Boolean,
+    stepMs: Long = 20 * 60_000L,
+  ): Long? {
+    var scanT = startMillis
+    var prevVal = moonAltitudeDiffDeg(scanT, latitude, longitude)
+    val limit = startMillis + maxWindowMs
+    while (scanT < limit) {
+      val nextT = (scanT + stepMs).coerceAtMost(limit)
+      val currVal = moonAltitudeDiffDeg(nextT, latitude, longitude)
+      if (rising && prevVal < 0.0 && currVal >= 0.0) {
+        return bisectMoonCrossing(scanT, nextT, latitude, longitude, rising = true)
+      }
+      if (!rising && prevVal >= 0.0 && currVal < 0.0) {
+        return bisectMoonCrossing(scanT, nextT, latitude, longitude, rising = false)
+      }
+      scanT = nextT
+      prevVal = currVal
+    }
+    return null
+  }
+
+  private fun findPreviousMoonCrossing(
+    endMillis: Long,
+    maxWindowMs: Long,
+    latitude: Double,
+    longitude: Double,
+    rising: Boolean,
+    stepMs: Long = 20 * 60_000L,
+  ): Long? {
+    var scanT = endMillis
+    var nextVal = moonAltitudeDiffDeg(scanT, latitude, longitude)
+    val limit = endMillis - maxWindowMs
+    while (scanT > limit) {
+      val prevT = (scanT - stepMs).coerceAtLeast(limit)
+      val prevVal = moonAltitudeDiffDeg(prevT, latitude, longitude)
+      if (rising && prevVal < 0.0 && nextVal >= 0.0) {
+        return bisectMoonCrossing(prevT, scanT, latitude, longitude, rising = true)
+      }
+      if (!rising && prevVal >= 0.0 && nextVal < 0.0) {
+        return bisectMoonCrossing(prevT, scanT, latitude, longitude, rising = false)
+      }
+      scanT = prevT
+      nextVal = prevVal
+    }
+    return null
+  }
+
+  /**
+   * Computes the enclosing Moonrise-to-Moonrise cycle bounds containing [instantMillis].
+   */
+  fun computeMoonriseDayBounds(
+    instantMillis: Long,
+    latitude: Double,
+    longitude: Double,
+    zoneId: ZoneId,
+  ): MoonriseDayBounds {
+    val searchSpan = 36 * 3_600_000L
+    val prevRise = findPreviousMoonCrossing(instantMillis, searchSpan, latitude, longitude, rising = true)
+      ?: (instantMillis - 12 * 3_600_000L)
+    val nextRise = findNextMoonCrossing(instantMillis + 1_000L, searchSpan, latitude, longitude, rising = true)
+      ?: (prevRise + 24 * 3_600_000L + 50 * 60_000L)
+    val moonset = findNextMoonCrossing(prevRise + 60_000L, (nextRise - prevRise).coerceAtLeast(3_600_000L), latitude, longitude, rising = false)
+      ?: ((prevRise + nextRise) / 2L)
+    val originDate = Instant.ofEpochMilli(prevRise).atZone(zoneId).toLocalDate()
+    return MoonriseDayBounds(
+      startMoonriseMillis = prevRise,
+      moonsetBetweenMillis = moonset.coerceIn(prevRise + 60_000L, nextRise - 60_000L),
+      nextMoonriseMillis = nextRise,
+      originDate = originDate,
+    )
+  }
+
+  /**
+   * Computes topocentric Moonrise and Moonset for the local civil [date] plus the next
+   * upcoming Moonrise starting from [referenceInstantMillis].
+   */
+  fun computeMoonriseTiming(
+    date: LocalDate,
+    referenceInstantMillis: Long,
+    latitude: Double,
+    longitude: Double,
+    zoneId: ZoneId,
+  ): MoonriseTiming {
+    val dayStart = ZonedDateTime.of(date, LocalTime.MIN, zoneId).toInstant().toEpochMilli()
+    val dayEnd = ZonedDateTime.of(date.plusDays(1), LocalTime.MIN, zoneId).toInstant().toEpochMilli()
+
+    val stepMs = 15 * 60_000L // 15-minute resolution
+    var moonrise: Long? = null
+    var moonset: Long? = null
+    var prevT = dayStart
+    var prevVal = moonAltitudeDiffDeg(prevT, latitude, longitude)
+    var tCursor = dayStart + stepMs
+
+    while (tCursor <= dayEnd) {
+      val currVal = moonAltitudeDiffDeg(tCursor, latitude, longitude)
+      if (moonrise == null && prevVal < 0.0 && currVal >= 0.0) {
+        moonrise = bisectMoonCrossing(prevT, tCursor, latitude, longitude, rising = true)
+      }
+      if (moonset == null && prevVal >= 0.0 && currVal < 0.0) {
+        moonset = bisectMoonCrossing(prevT, tCursor, latitude, longitude, rising = false)
+      }
+      if (moonrise != null && moonset != null) break
+      prevT = tCursor
+      prevVal = currVal
+      tCursor += stepMs
+    }
+
+    val nextRise = if (moonrise != null && moonrise >= referenceInstantMillis) {
+      moonrise
+    } else {
+      findNextMoonCrossing(referenceInstantMillis, 48 * 3_600_000L, latitude, longitude, rising = true)
+    }
+
+    return MoonriseTiming(
+      todayMoonriseMillis = moonrise,
+      todayMoonsetMillis = moonset,
+      nextMoonriseMillis = nextRise ?: (moonrise ?: (dayStart + 12 * 3_600_000L)),
+    )
+  }
+
   /**
    * Computes Tropical Lunar & Solar longitudes (Jean Meeus) and applies Lahiri Ayanamsa
-   * to obtain Sidereal Lunar Longitude & exact 28-Mansion position + entry/exit timestamps.
+   * to obtain Sidereal Lunar Longitude & exact 28-Mansion position starting from 5° Taurus (35.0°).
    */
   fun computeSiderealMoon(instantMillis: Long): SiderealMoonState {
-    val (tropMoon, tropSun) = computeTropicalMoonAndSunLongitude(instantMillis)
+    val (tropMoon, _, _, tropSun) = computeLunarPosition(instantMillis)
     val jd = toJulianDay(instantMillis)
     val t = (jd - 2451545.0) / 36525.0
 
@@ -427,22 +645,22 @@ object AstronomyEngine {
     val lahiri = 23.85305556 + 1.39697128 * t + 0.000308 * t * t
     val sidereal = normalizeDeg(tropMoon - lahiri)
 
-    val mansionZeroIdx = floor(sidereal / MANSION_SPAN_DEG).toInt().coerceIn(0, 27)
-    val mansionStartDeg = mansionZeroIdx * MANSION_SPAN_DEG
-    val mansionEndDeg = (mansionZeroIdx + 1) * MANSION_SPAN_DEG
-    val degInMansion = sidereal - mansionStartDeg
+    // 28 Lunar Mansions start from 5° Taurus (35.0° ecliptic longitude)
+    val shiftedSidereal = normalizeDeg(sidereal - MANSION_START_DEG)
+    val mansionZeroIdx = floor(shiftedSidereal / MANSION_SPAN_DEG).toInt().coerceIn(0, 27)
+    val degInMansion = shiftedSidereal - mansionZeroIdx * MANSION_SPAN_DEG
     val progress = (degInMansion / MANSION_SPAN_DEG).toFloat().coerceIn(0f, 1f)
 
     // Estimate instantaneous lunar angular velocity (deg/hour) around instantMillis
     val stepMs = 3_600_000L
-    val moonNext = computeTropicalMoonAndSunLongitude(instantMillis + stepMs).first
+    val moonNext = computeLunarPosition(instantMillis + stepMs).moonLongitudeDeg
     var deltaDegPerHour = moonNext - tropMoon
     if (deltaDegPerHour < -180.0) deltaDegPerHour += 360.0
     if (deltaDegPerHour > 180.0) deltaDegPerHour -= 360.0
     val safeRateDegPerHour = deltaDegPerHour.coerceAtLeast(0.42)
 
     val hoursSinceEntry = degInMansion / safeRateDegPerHour
-    val hoursUntilExit = (mansionEndDeg - sidereal) / safeRateDegPerHour
+    val hoursUntilExit = (MANSION_SPAN_DEG - degInMansion) / safeRateDegPerHour
     val startMillis = instantMillis - (hoursSinceEntry * 3_600_000.0).toLong()
     val endMillis = instantMillis + (hoursUntilExit * 3_600_000.0).toLong()
 
@@ -465,7 +683,14 @@ object AstronomyEngine {
     )
   }
 
-  private fun computeTropicalMoonAndSunLongitude(instantMillis: Long): Pair<Double, Double> {
+  private data class LunarPosition(
+    val moonLongitudeDeg: Double,
+    val moonLatitudeDeg: Double,
+    val horizontalParallaxDeg: Double,
+    val sunLongitudeDeg: Double,
+  )
+
+  private fun computeLunarPosition(instantMillis: Long): LunarPosition {
     val jd = toJulianDay(instantMillis)
     val t = (jd - 2451545.0) / 36525.0
     val t2 = t * t
@@ -527,6 +752,35 @@ object AstronomyEngine {
 
     val tropMoon = normalizeDeg(lp + sumL / 1_000_000.0)
 
+    // Principal Meeus periodic terms for lunar ecliptic latitude (in 10^-6 degrees)
+    var sumB = 0.0
+    sumB += 5128122.0 * sin(fR)
+    sumB += 280602.0 * sin(mpR + fR)
+    sumB += 277693.0 * sin(mpR - fR)
+    sumB += 173237.0 * sin(2 * dR - fR)
+    sumB += 55413.0 * sin(2 * dR - mpR + fR)
+    sumB += 46271.0 * sin(2 * dR - mpR - fR)
+    sumB += 32573.0 * sin(2 * dR + fR)
+    sumB += 17198.0 * sin(2 * mpR + fR)
+    sumB += 9266.0 * sin(2 * dR + mpR - fR)
+    sumB += 8822.0 * sin(2 * mpR - fR)
+    sumB += 8216.0 * e * sin(2 * dR - mR - fR)
+    sumB += 4324.0 * sin(2 * dR - 2 * mpR - fR)
+    sumB += 4200.0 * sin(2 * dR + mpR + fR)
+    val moonLatDeg = sumB / 1_000_000.0
+
+    // Principal Meeus terms for Earth-Moon distance (km) -> equatorial horizontal parallax
+    var sumR = 0.0
+    sumR += -20905355.0 * cos(mpR)
+    sumR += -3699111.0 * cos(2 * dR - mpR)
+    sumR += -2955968.0 * cos(2 * dR)
+    sumR += -569925.0 * cos(2 * mpR)
+    sumR += 48888.0 * e * cos(mR)
+    sumR += -3149.0 * cos(2 * fR)
+    sumR += 246158.0 * cos(2 * dR - 2 * mpR)
+    val distKm = 385000.56 + sumR / 1000.0
+    val parallaxDeg = asin((6378.14 / distKm).coerceIn(0.01, 0.05)) * RAD_TO_DEG
+
     // Tropical Sun Longitude
     val sunMeanLong = normalizeDeg(280.46646 + t * (36000.76983 + t * 0.0003032))
     val sunEq = sin(mR) * (1.914602 - t * (0.004817 + 0.000014 * t)) +
@@ -534,6 +788,11 @@ object AstronomyEngine {
       sin(3 * mR) * 0.000289
     val tropSun = normalizeDeg(sunMeanLong + sunEq)
 
-    return tropMoon to tropSun
+    return LunarPosition(
+      moonLongitudeDeg = tropMoon,
+      moonLatitudeDeg = moonLatDeg,
+      horizontalParallaxDeg = parallaxDeg,
+      sunLongitudeDeg = tropSun,
+    )
   }
 }

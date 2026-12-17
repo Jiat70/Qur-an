@@ -67,6 +67,10 @@ fun CosmosMansionsScreen(
       activeInstantMillis = state.activeInstantMillis,
       zoneId = zoneId,
       strings = strings,
+      moonriseTiming = state.moonriseTiming,
+      cycleAnchor = state.settings.cycleStartAnchor,
+      todaySolarSunriseMillis = state.todaySolarSunriseMillis,
+      todaySolarSunsetMillis = state.todaySolarSunsetMillis,
     )
 
     // Touchable Dropdown for all 24 Planetary Hours
@@ -183,6 +187,7 @@ fun CosmosMansionsScreen(
       strings = strings,
       isDropdownExpanded = mansionsExpanded,
       onToggleDropdown = { mansionsExpanded = !mansionsExpanded },
+      moonriseTiming = state.moonriseTiming,
     )
   }
 }

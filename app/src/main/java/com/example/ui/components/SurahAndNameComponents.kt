@@ -51,13 +51,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.AsmaUlHusnaCatalog
 import com.example.data.DivineName
 import com.example.data.LunarMansionInfo
 import com.example.data.LunarMansionsCatalog
 import com.example.data.QuranRepository
+import com.example.data.SurahCatalog
 import com.example.data.SurahInfo
 import com.example.data.SurahTextState
+import com.example.domain.AspectTableRow
+import com.example.domain.AspectType
 import com.example.domain.CycleSlice
+import com.example.domain.CycleStartAnchor
+import com.example.domain.MoonriseTiming
 import com.example.domain.PlanetaryTiming
 import com.example.domain.SiderealMoonState
 import com.example.localization.LocalizedStrings
@@ -65,6 +71,7 @@ import com.example.ui.TimeFormatting
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import java.time.ZoneId
+import java.util.Locale
 
 @Composable
 fun SurahMovementCard(
@@ -547,6 +554,10 @@ fun PlanetaryRulerCard(
   activeInstantMillis: Long,
   zoneId: ZoneId,
   strings: LocalizedStrings,
+  moonriseTiming: MoonriseTiming? = null,
+  cycleAnchor: CycleStartAnchor = CycleStartAnchor.SUNRISE,
+  todaySolarSunriseMillis: Long? = null,
+  todaySolarSunsetMillis: Long? = null,
   modifier: Modifier = Modifier,
 ) {
   val hourRemaining = (timing.currentHour.endTimeMillis - activeInstantMillis).coerceAtLeast(0L)
@@ -635,20 +646,49 @@ fun PlanetaryRulerCard(
 
       Spacer(modifier = Modifier.height(10.dp))
 
+      val sunRiseDisplay = todaySolarSunriseMillis ?: timing.sunriseMillis
+      val sunSetDisplay = todaySolarSunsetMillis ?: timing.sunsetMillis
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
       ) {
         Text(
-          text = "☀ ${strings.sunriseLabel}: ${TimeFormatting.formatTime(timing.sunriseMillis, zoneId, strings.languageCode)}",
+          text = "☀ ${strings.sunriseLabel}: ${TimeFormatting.formatTime(sunRiseDisplay, zoneId, strings.languageCode)}",
           style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          fontWeight = if (cycleAnchor == CycleStartAnchor.SUNRISE) FontWeight.Bold else FontWeight.Normal,
+          color = if (cycleAnchor == CycleStartAnchor.SUNRISE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-          text = "🌇 ${strings.sunsetLabel}: ${TimeFormatting.formatTime(timing.sunsetMillis, zoneId, strings.languageCode)}",
+          text = "🌇 ${strings.sunsetLabel}: ${TimeFormatting.formatTime(sunSetDisplay, zoneId, strings.languageCode)}",
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+      }
+
+      if (moonriseTiming != null) {
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          val riseText = moonriseTiming.todayMoonriseMillis?.let {
+            TimeFormatting.formatTime(it, zoneId, strings.languageCode)
+          } ?: strings.noMoonriseTodayLabel
+          Text(
+            text = "🌙 ${strings.moonriseLabel}: $riseText",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (cycleAnchor == CycleStartAnchor.MOONRISE) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+            fontWeight = if (cycleAnchor == CycleStartAnchor.MOONRISE) FontWeight.Bold else FontWeight.SemiBold,
+          )
+          val secondaryLunarText = moonriseTiming.todayMoonsetMillis?.let {
+            "🌘 ${strings.moonsetLabel}: ${TimeFormatting.formatTime(it, zoneId, strings.languageCode)}"
+          } ?: "${strings.nextMoonriseLabel}: ${TimeFormatting.formatShortDateTime(moonriseTiming.nextMoonriseMillis, zoneId, strings.languageCode)}"
+          Text(
+            text = secondaryLunarText,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
       }
 
       Spacer(modifier = Modifier.height(10.dp))
@@ -685,6 +725,7 @@ fun SiderealMansionCard(
   strings: LocalizedStrings,
   isDropdownExpanded: Boolean,
   onToggleDropdown: () -> Unit,
+  moonriseTiming: MoonriseTiming? = null,
   modifier: Modifier = Modifier,
 ) {
   val remaining = (moonState.estimatedEndMillis - activeInstantMillis).coerceAtLeast(0L)
@@ -718,6 +759,12 @@ fun SiderealMansionCard(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
+      Spacer(modifier = Modifier.height(4.dp))
+      Text(
+        text = "♉ ${strings.mansionOrigin5TaurusLabel}",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.secondary,
+      )
 
       Spacer(modifier = Modifier.height(10.dp))
 
@@ -771,6 +818,56 @@ fun SiderealMansionCard(
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
+
+      if (moonriseTiming != null) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Surface(
+          color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+          shape = RoundedCornerShape(10.dp),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = "🌙 ${strings.moonriseLabel}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+              Text(
+                text = moonriseTiming.todayMoonriseMillis?.let {
+                  TimeFormatting.formatTime(it, zoneId, strings.languageCode)
+                } ?: strings.noMoonriseTodayLabel,
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.primary,
+              )
+            }
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.weight(1f)) {
+              Text(
+                text = if (moonriseTiming.todayMoonsetMillis != null) "🌘 ${strings.moonsetLabel}" else "🌙 ${strings.nextMoonriseLabel}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+              Text(
+                text = moonriseTiming.todayMoonsetMillis?.let {
+                  TimeFormatting.formatTime(it, zoneId, strings.languageCode)
+                } ?: TimeFormatting.formatShortDateTime(moonriseTiming.nextMoonriseMillis, zoneId, strings.languageCode),
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+            }
+          }
+        }
+      }
 
       Spacer(modifier = Modifier.height(10.dp))
 
@@ -957,6 +1054,498 @@ private fun MetricPill(
         color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
       )
+    }
+  }
+}
+
+@Composable
+fun SurahAspectTableCard(
+  dailySurah: SurahInfo,
+  yearlySurah: SurahInfo,
+  dailyAspects: List<AspectTableRow>,
+  yearlyAspects: List<AspectTableRow>,
+  dailyWindows: List<Pair<Long, Long>>,
+  yearlyWindows: List<Pair<Long, Long>>,
+  isYearlySelected: Boolean,
+  onSelectCycle: (Boolean) -> Unit,
+  isExpanded: Boolean,
+  onToggleExpand: () -> Unit,
+  zoneId: ZoneId,
+  strings: LocalizedStrings,
+  testTagPrefix: String,
+  modifier: Modifier = Modifier,
+) {
+  val centerSurah = if (isYearlySelected) yearlySurah else dailySurah
+  val rows = if (isYearlySelected) yearlyAspects else dailyAspects
+  val windows = if (isYearlySelected) yearlyWindows else dailyWindows
+
+  Card(
+    modifier = modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(18.dp),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+  ) {
+    Column(modifier = Modifier.padding(16.dp)) {
+      Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+          .fillMaxWidth()
+          .minimumInteractiveComponentSize()
+          .clip(RoundedCornerShape(12.dp))
+          .clickable(onClick = onToggleExpand)
+          .testTag("${testTagPrefix}_dropdown_toggle"),
+      ) {
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = strings.surahAspectTableTitle,
+              style = MaterialTheme.typography.titleMedium,
+              color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+              text = "#${centerSurah.number} • ${strings.surahHeaderTitle(centerSurah)} (${centerSurah.arabicName}) • ${strings.surahValueLabel}: ${centerSurah.surahValue}",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          Spacer(modifier = Modifier.width(8.dp))
+          Icon(
+            imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+            contentDescription = strings.surahAspectTableTitle,
+            tint = MaterialTheme.colorScheme.primary,
+          )
+        }
+      }
+
+      AnimatedVisibility(visible = isExpanded) {
+        Column(modifier = Modifier.padding(top = 12.dp)) {
+          AspectCycleSelectorRow(
+            isYearlySelected = isYearlySelected,
+            onSelectCycle = onSelectCycle,
+            strings = strings,
+            testTagPrefix = testTagPrefix,
+          )
+
+          Spacer(modifier = Modifier.height(10.dp))
+
+          // Header row
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 6.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text = strings.aspectLabel,
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.weight(0.95f),
+            )
+            Text(
+              text = strings.waxingAspectLabel,
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.weight(1.05f),
+            )
+            Text(
+              text = strings.waningAspectLabel,
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.secondary,
+              modifier = Modifier.weight(1.05f),
+            )
+          }
+          HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+          Spacer(modifier = Modifier.height(6.dp))
+
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            rows.forEach { row ->
+              val waxSurah = SurahCatalog.getByNumber(row.waxingIndex)
+              val wanSurah = SurahCatalog.getByNumber(row.waningIndex)
+              val waxWin = windows.getOrNull(waxSurah.number - 1)
+              val wanWin = windows.getOrNull(wanSurah.number - 1)
+
+              val formatWin: (Pair<Long, Long>?) -> String = { win ->
+                if (win == null) ""
+                else if (isYearlySelected) TimeFormatting.formatShortDateTime(win.first, zoneId, strings.languageCode)
+                else TimeFormatting.formatTime(win.first, zoneId, strings.languageCode)
+              }
+
+              Surface(
+                color = if (row.aspect == AspectType.CONJUNCTION) {
+                  MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                } else {
+                  MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                },
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+              ) {
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Column(modifier = Modifier.weight(0.95f)) {
+                    Text(
+                      text = "${row.aspect.symbol} ${strings.aspectName(row.aspect)}",
+                      style = MaterialTheme.typography.labelMedium,
+                      fontWeight = FontWeight.Bold,
+                      color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                      text = String.format(Locale.US, "%d° (%.1f°)", row.aspect.angleDeg, row.actualAngleDeg),
+                      fontFamily = JetBrainsMonoFontFamily,
+                      fontSize = 10.sp,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
+
+                  SurahAspectTargetCell(
+                    surah = waxSurah,
+                    windowText = formatWin(waxWin),
+                    strings = strings,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1.05f),
+                  )
+
+                  SurahAspectTargetCell(
+                    surah = wanSurah,
+                    windowText = formatWin(wanWin),
+                    strings = strings,
+                    accentColor = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.weight(1.05f),
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun SurahAspectTargetCell(
+  surah: SurahInfo,
+  windowText: String,
+  strings: LocalizedStrings,
+  accentColor: androidx.compose.ui.graphics.Color,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier = modifier) {
+    Text(
+      text = "#${surah.number} ${strings.surahHeaderTitle(surah)}",
+      style = MaterialTheme.typography.labelSmall,
+      fontWeight = FontWeight.SemiBold,
+      color = accentColor,
+      maxLines = 1,
+    )
+    Text(
+      text = "${surah.arabicName} • ${surah.surahValue}",
+      fontFamily = JetBrainsMonoFontFamily,
+      fontSize = 10.sp,
+      color = MaterialTheme.colorScheme.onSurface,
+      maxLines = 1,
+    )
+    if (windowText.isNotEmpty()) {
+      Text(
+        text = windowText,
+        fontFamily = JetBrainsMonoFontFamily,
+        fontSize = 10.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+      )
+    }
+  }
+}
+
+@Composable
+fun NamesAspectTableCard(
+  dailyName: DivineName,
+  yearlyName: DivineName,
+  dailyAspects: List<AspectTableRow>,
+  yearlyAspects: List<AspectTableRow>,
+  dailyWindows: List<Pair<Long, Long>>,
+  yearlyWindows: List<Pair<Long, Long>>,
+  isYearlySelected: Boolean,
+  onSelectCycle: (Boolean) -> Unit,
+  isExpanded: Boolean,
+  onToggleExpand: () -> Unit,
+  zoneId: ZoneId,
+  strings: LocalizedStrings,
+  testTagPrefix: String,
+  modifier: Modifier = Modifier,
+) {
+  val centerName = if (isYearlySelected) yearlyName else dailyName
+  val rows = if (isYearlySelected) yearlyAspects else dailyAspects
+  val windows = if (isYearlySelected) yearlyWindows else dailyWindows
+
+  Card(
+    modifier = modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(18.dp),
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+  ) {
+    Column(modifier = Modifier.padding(16.dp)) {
+      Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+          .fillMaxWidth()
+          .minimumInteractiveComponentSize()
+          .clip(RoundedCornerShape(12.dp))
+          .clickable(onClick = onToggleExpand)
+          .testTag("${testTagPrefix}_dropdown_toggle"),
+      ) {
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = strings.namesAspectTableTitle,
+              style = MaterialTheme.typography.titleMedium,
+              color = MaterialTheme.colorScheme.secondary,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+              text = "#${centerName.number} • ${centerName.arabic} (${strings.divineNameHeadline(centerName)}) • ${strings.abjadShortLabel}: ${centerName.abjad.totalValue}",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          Spacer(modifier = Modifier.width(8.dp))
+          Icon(
+            imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+            contentDescription = strings.namesAspectTableTitle,
+            tint = MaterialTheme.colorScheme.secondary,
+          )
+        }
+      }
+
+      AnimatedVisibility(visible = isExpanded) {
+        Column(modifier = Modifier.padding(top = 12.dp)) {
+          AspectCycleSelectorRow(
+            isYearlySelected = isYearlySelected,
+            onSelectCycle = onSelectCycle,
+            strings = strings,
+            testTagPrefix = testTagPrefix,
+          )
+
+          Spacer(modifier = Modifier.height(10.dp))
+
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 6.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text = strings.aspectLabel,
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.weight(0.95f),
+            )
+            Text(
+              text = strings.waxingAspectLabel,
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.weight(1.05f),
+            )
+            Text(
+              text = strings.waningAspectLabel,
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.secondary,
+              modifier = Modifier.weight(1.05f),
+            )
+          }
+          HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+          Spacer(modifier = Modifier.height(6.dp))
+
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            rows.forEach { row ->
+              val waxName = AsmaUlHusnaCatalog.getByNumber(row.waxingIndex)
+              val wanName = AsmaUlHusnaCatalog.getByNumber(row.waningIndex)
+              val waxWin = windows.getOrNull(waxName.number - 1)
+              val wanWin = windows.getOrNull(wanName.number - 1)
+
+              val formatWin: (Pair<Long, Long>?) -> String = { win ->
+                if (win == null) ""
+                else if (isYearlySelected) TimeFormatting.formatShortDateTime(win.first, zoneId, strings.languageCode)
+                else TimeFormatting.formatTime(win.first, zoneId, strings.languageCode)
+              }
+
+              Surface(
+                color = if (row.aspect == AspectType.CONJUNCTION) {
+                  MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                } else {
+                  MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                },
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+              ) {
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Column(modifier = Modifier.weight(0.95f)) {
+                    Text(
+                      text = "${row.aspect.symbol} ${strings.aspectName(row.aspect)}",
+                      style = MaterialTheme.typography.labelMedium,
+                      fontWeight = FontWeight.Bold,
+                      color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                      text = String.format(Locale.US, "%d° (%.1f°)", row.aspect.angleDeg, row.actualAngleDeg),
+                      fontFamily = JetBrainsMonoFontFamily,
+                      fontSize = 10.sp,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
+
+                  NameAspectTargetCell(
+                    name = waxName,
+                    windowText = formatWin(waxWin),
+                    strings = strings,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1.05f),
+                  )
+
+                  NameAspectTargetCell(
+                    name = wanName,
+                    windowText = formatWin(wanWin),
+                    strings = strings,
+                    accentColor = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.weight(1.05f),
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun NameAspectTargetCell(
+  name: DivineName,
+  windowText: String,
+  strings: LocalizedStrings,
+  accentColor: androidx.compose.ui.graphics.Color,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier = modifier) {
+    Text(
+      text = "#${name.number} ${name.arabic}",
+      style = MaterialTheme.typography.labelSmall,
+      fontWeight = FontWeight.Bold,
+      color = accentColor,
+      maxLines = 1,
+    )
+    Text(
+      text = "${strings.divineNameHeadline(name)} • ${name.abjad.totalValue}",
+      fontFamily = JetBrainsMonoFontFamily,
+      fontSize = 10.sp,
+      color = MaterialTheme.colorScheme.onSurface,
+      maxLines = 1,
+    )
+    if (windowText.isNotEmpty()) {
+      Text(
+        text = windowText,
+        fontFamily = JetBrainsMonoFontFamily,
+        fontSize = 10.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+      )
+    }
+  }
+}
+
+@Composable
+private fun AspectCycleSelectorRow(
+  isYearlySelected: Boolean,
+  onSelectCycle: (Boolean) -> Unit,
+  strings: LocalizedStrings,
+  testTagPrefix: String,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Surface(
+      color = if (!isYearlySelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+      shape = RoundedCornerShape(10.dp),
+      border = if (!isYearlySelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+      modifier = Modifier
+        .weight(1f)
+        .minimumInteractiveComponentSize()
+        .clip(RoundedCornerShape(10.dp))
+        .clickable { onSelectCycle(false) }
+        .testTag("${testTagPrefix}_daily_tab"),
+    ) {
+      Box(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          text = strings.dailyLabel,
+          style = MaterialTheme.typography.labelMedium,
+          fontWeight = FontWeight.Bold,
+          color = if (!isYearlySelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
+
+    Surface(
+      color = if (isYearlySelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+      shape = RoundedCornerShape(10.dp),
+      border = if (isYearlySelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+      modifier = Modifier
+        .weight(1f)
+        .minimumInteractiveComponentSize()
+        .clip(RoundedCornerShape(10.dp))
+        .clickable { onSelectCycle(true) }
+        .testTag("${testTagPrefix}_yearly_tab"),
+    ) {
+      Box(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          text = strings.yearlyLabel,
+          style = MaterialTheme.typography.labelMedium,
+          fontWeight = FontWeight.Bold,
+          color = if (isYearlySelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
     }
   }
 }

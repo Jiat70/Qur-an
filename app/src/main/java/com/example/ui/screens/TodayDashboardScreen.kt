@@ -13,8 +13,10 @@ import androidx.compose.ui.unit.dp
 import com.example.localization.LocalizedStrings
 import com.example.ui.FalakUiState
 import com.example.ui.components.DivineNameMovementCard
+import com.example.ui.components.NamesAspectTableCard
 import com.example.ui.components.PlanetaryRulerCard
 import com.example.ui.components.SiderealMansionCard
+import com.example.ui.components.SurahAspectTableCard
 import com.example.ui.components.SurahMovementCard
 import java.time.ZoneId
 
@@ -29,12 +31,18 @@ fun TodayDashboardScreen(
 ) {
   var dailySurahExpanded by rememberSaveable { mutableStateOf(false) }
   var yearlySurahExpanded by rememberSaveable { mutableStateOf(false) }
+  var surahAspectExpanded by rememberSaveable { mutableStateOf(false) }
+  var namesAspectExpanded by rememberSaveable { mutableStateOf(false) }
+  var surahAspectYearly by rememberSaveable { mutableStateOf(false) }
+  var namesAspectYearly by rememberSaveable { mutableStateOf(false) }
   var mansionsExpanded by rememberSaveable { mutableStateOf(false) }
 
-  val dailyOrigin = "☀ ${strings.sunriseLabel} → ${strings.sunriseLabel}"
+  val anchor = state.settings.cycleStartAnchor
+  val dailyOrigin = strings.dailyOriginLabel(anchor)
   val yearlyOrigin = strings.yearlyOriginLabel(
     state.hijriYearBounds.hijriYear,
     state.hijriYearBounds.startDate.toString(),
+    anchor,
   )
 
   Column(
@@ -99,11 +107,47 @@ fun TodayDashboardScreen(
       cycleOriginLabel = yearlyOrigin,
     )
 
+    SurahAspectTableCard(
+      dailySurah = state.dailySurah,
+      yearlySurah = state.yearlySurah,
+      dailyAspects = state.dailySurahAspects,
+      yearlyAspects = state.yearlySurahAspects,
+      dailyWindows = state.dailySurahWindows,
+      yearlyWindows = state.yearlySurahWindows,
+      isYearlySelected = surahAspectYearly,
+      onSelectCycle = { surahAspectYearly = it },
+      isExpanded = surahAspectExpanded,
+      onToggleExpand = { surahAspectExpanded = !surahAspectExpanded },
+      zoneId = zoneId,
+      strings = strings,
+      testTagPrefix = "today_surah_aspect",
+    )
+
+    NamesAspectTableCard(
+      dailyName = state.dailyName,
+      yearlyName = state.yearlyName,
+      dailyAspects = state.dailyNameAspects,
+      yearlyAspects = state.yearlyNameAspects,
+      dailyWindows = state.dailyNameWindows,
+      yearlyWindows = state.yearlyNameWindows,
+      isYearlySelected = namesAspectYearly,
+      onSelectCycle = { namesAspectYearly = it },
+      isExpanded = namesAspectExpanded,
+      onToggleExpand = { namesAspectExpanded = !namesAspectExpanded },
+      zoneId = zoneId,
+      strings = strings,
+      testTagPrefix = "today_names_aspect",
+    )
+
     PlanetaryRulerCard(
       timing = state.planetaryTiming,
       activeInstantMillis = state.activeInstantMillis,
       zoneId = zoneId,
       strings = strings,
+      moonriseTiming = state.moonriseTiming,
+      cycleAnchor = anchor,
+      todaySolarSunriseMillis = state.todaySolarSunriseMillis,
+      todaySolarSunsetMillis = state.todaySolarSunsetMillis,
     )
 
     SiderealMansionCard(
@@ -114,6 +158,7 @@ fun TodayDashboardScreen(
       strings = strings,
       isDropdownExpanded = mansionsExpanded,
       onToggleDropdown = { mansionsExpanded = !mansionsExpanded },
+      moonriseTiming = state.moonriseTiming,
     )
   }
 }

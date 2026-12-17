@@ -46,6 +46,7 @@ import com.example.localization.LocalizedStrings
 import com.example.ui.FalakUiState
 import com.example.ui.TimeFormatting
 import com.example.ui.components.DivineNameMovementCard
+import com.example.ui.components.NamesAspectTableCard
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import java.time.ZoneId
@@ -59,6 +60,8 @@ fun NamesAbjadScreen(
   onUpdateCustomAbjad: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  var isAspectExpanded by rememberSaveable { mutableStateOf(false) }
+  var isAspectYearly by rememberSaveable { mutableStateOf(false) }
   var allNamesExpanded by rememberSaveable { mutableStateOf(true) }
   var searchQuery by rememberSaveable { mutableStateOf("") }
   var expandedNameNumber by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -75,10 +78,12 @@ fun NamesAbjadScreen(
     }
   }
 
-  val dailyOrigin = "☀ ${strings.sunriseLabel} → ${strings.sunriseLabel}"
+  val anchor = state.settings.cycleStartAnchor
+  val dailyOrigin = strings.dailyOriginLabel(anchor)
   val yearlyOrigin = strings.yearlyOriginLabel(
     state.hijriYearBounds.hijriYear,
     state.hijriYearBounds.startDate.toString(),
+    anchor,
   )
 
   Column(
@@ -105,6 +110,22 @@ fun NamesAbjadScreen(
       strings = strings,
       isYearly = true,
       cycleOriginLabel = yearlyOrigin,
+    )
+
+    NamesAspectTableCard(
+      dailyName = state.dailyName,
+      yearlyName = state.yearlyName,
+      dailyAspects = state.dailyNameAspects,
+      yearlyAspects = state.yearlyNameAspects,
+      dailyWindows = state.dailyNameWindows,
+      yearlyWindows = state.yearlyNameWindows,
+      isYearlySelected = isAspectYearly,
+      onSelectCycle = { isAspectYearly = it },
+      isExpanded = isAspectExpanded,
+      onToggleExpand = { isAspectExpanded = !isAspectExpanded },
+      zoneId = zoneId,
+      strings = strings,
+      testTagPrefix = "names_tab_aspect",
     )
 
     // Interactive Custom Abjad Calculator (including ال)

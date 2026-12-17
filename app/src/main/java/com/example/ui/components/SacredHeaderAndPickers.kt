@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,8 +29,10 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.NightlightRound
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -76,6 +79,8 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.CityLocation
 import com.example.data.WorldLocationsCatalog
+import com.example.domain.CycleStartAnchor
+import com.example.domain.MoonriseTiming
 import com.example.localization.AppLocalization
 import com.example.localization.LocalizedStrings
 import com.example.ui.TimeFormatting
@@ -287,6 +292,134 @@ fun UniversalControlBar(
         contentDescription = strings.toggleThemeLabel,
         tint = MaterialTheme.colorScheme.primary,
       )
+    }
+  }
+}
+
+@Composable
+fun CycleAnchorSelectorBar(
+  strings: LocalizedStrings,
+  selectedAnchor: CycleStartAnchor,
+  todaySunriseMillis: Long,
+  moonriseTiming: MoonriseTiming,
+  zoneId: ZoneId,
+  onSelectAnchor: (CycleStartAnchor) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val sunriseText = TimeFormatting.formatTime(todaySunriseMillis, zoneId, strings.languageCode)
+  val moonriseText = moonriseTiming.todayMoonriseMillis?.let {
+    TimeFormatting.formatTime(it, zoneId, strings.languageCode)
+  } ?: TimeFormatting.formatShortDateTime(moonriseTiming.nextMoonriseMillis, zoneId, strings.languageCode)
+
+  Surface(
+    color = MaterialTheme.colorScheme.surface,
+    shape = RoundedCornerShape(14.dp),
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+    modifier = modifier.fillMaxWidth(),
+  ) {
+    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+      Text(
+        text = strings.cycleStartAnchorLabel,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Spacer(modifier = Modifier.height(6.dp))
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        val sunriseSelected = selectedAnchor == CycleStartAnchor.SUNRISE
+        Surface(
+          color = if (sunriseSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+          shape = RoundedCornerShape(10.dp),
+          border = if (sunriseSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+          modifier = Modifier
+            .weight(1f)
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onSelectAnchor(CycleStartAnchor.SUNRISE) }
+            .testTag("anchor_sunrise_button"),
+        ) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = Icons.Default.WbSunny,
+              contentDescription = strings.sunriseLabel,
+              tint = if (sunriseSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+              Text(
+                text = strings.sunriseLabel,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (sunriseSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Text(
+                text = sunriseText,
+                fontFamily = JetBrainsMonoFontFamily,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+              )
+            }
+          }
+        }
+
+        val moonriseSelected = selectedAnchor == CycleStartAnchor.MOONRISE
+        Surface(
+          color = if (moonriseSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+          shape = RoundedCornerShape(10.dp),
+          border = if (moonriseSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary) else null,
+          modifier = Modifier
+            .weight(1f)
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onSelectAnchor(CycleStartAnchor.MOONRISE) }
+            .testTag("anchor_moonrise_button"),
+        ) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              imageVector = Icons.Default.NightlightRound,
+              contentDescription = strings.moonriseLabel,
+              tint = if (moonriseSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+              Text(
+                text = strings.moonriseLabel,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (moonriseSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Text(
+                text = moonriseText,
+                fontFamily = JetBrainsMonoFontFamily,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+              )
+            }
+          }
+        }
+      }
     }
   }
 }

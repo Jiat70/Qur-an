@@ -295,4 +295,94 @@ class FalakEngineUnitTest {
     assertTrue(en.dailyOriginLabel(CycleStartAnchor.SUNRISE).contains(en.sunriseLabel))
     assertTrue(en.dailyOriginLabel(CycleStartAnchor.MOONRISE).contains(en.moonriseLabel))
   }
+
+  @Test
+  fun aspectSearchMatchesNamesAnglesArabicAndExtraTokens() {
+    val rows = AspectEngine.computeAspectTable(centerIndex = 1, totalItems = 114)
+    val trine = rows.first { it.aspect == AspectType.TRINE }
+    val square = rows.first { it.aspect == AspectType.SQUARE }
+
+    val ar = com.example.localization.AppLocalization.stringsFor("ar")
+    val fr = com.example.localization.AppLocalization.stringsFor("fr")
+
+    assertTrue(AspectEngine.matchesAspectQuery(trine, "trine", "Trine"))
+    assertTrue(AspectEngine.matchesAspectQuery(trine, "120°", "Trine"))
+    assertTrue(AspectEngine.matchesAspectQuery(trine, "تثليث", ar.aspectName(AspectType.TRINE)))
+    assertTrue(AspectEngine.matchesAspectQuery(trine, "trigone", fr.aspectName(AspectType.TRINE)))
+    assertTrue(AspectEngine.matchesAspectQuery(trine, "baqarah", "Trine", listOf("Al-Baqarah", "1824306")))
+    assertTrue(AspectEngine.matchesAspectQuery(trine, "298", "Trine", listOf("الرحمن", "298")))
+    assertTrue(!AspectEngine.matchesAspectQuery(square, "trine", "Square", listOf("Yasin")))
+    assertTrue(!AspectEngine.matchesAspectQuery(square, "180", "Square"))
+  }
+
+  @Test
+  fun universalLocationsAndAllTenLanguagesAreLocalized() {
+    val countries = com.example.data.WorldLocationsCatalog.countries
+    assertTrue("Expected >= 100 countries, got ${countries.size}", countries.size >= 100)
+    assertTrue(
+      "Expected >= 180 cities, got ${com.example.data.WorldLocationsCatalog.allCities.size}",
+      com.example.data.WorldLocationsCatalog.allCities.size >= 180,
+    )
+
+    // Country name localization via ISO code
+    val ngAr = com.example.ui.TimeFormatting.localizedCountryName("NG", "Nigeria", "ar")
+    val ngEn = com.example.ui.TimeFormatting.localizedCountryName("NG", "Nigeria", "en")
+    assertEquals("Nigeria", ngEn)
+    assertTrue("Expected Arabic name for Nigeria, got $ngAr", ngAr.isNotBlank() && ngAr != "Nigeria")
+
+    // Ensure all 10 supported languages populate the new localization fields
+    val langs = com.example.localization.AppLocalization.supportedLanguages
+    assertEquals(10, langs.size)
+    langs.forEach { lang ->
+      val s = com.example.localization.AppLocalization.stringsFor(lang.code)
+      assertTrue("${lang.code} searchAspectHint blank", s.searchAspectHint.isNotBlank())
+      assertTrue("${lang.code} inspectAnyLabel blank", s.inspectAnyLabel.isNotBlank())
+      assertTrue("${lang.code} resetToActiveLabel blank", s.resetToActiveLabel.isNotBlank())
+      assertTrue("${lang.code} noMatchingAspectsLabel blank", s.noMatchingAspectsLabel.isNotBlank())
+      assertTrue("${lang.code} searchingLocationsLabel blank", s.searchingLocationsLabel.isNotBlank())
+      assertTrue("${lang.code} worldwideResultsLabel blank", s.worldwideResultsLabel.isNotBlank())
+      assertTrue("${lang.code} noLocationsFoundLabel blank", s.noLocationsFoundLabel.isNotBlank())
+      assertTrue("${lang.code} allCountriesLabel blank", s.allCountriesLabel.isNotBlank())
+      assertTrue("${lang.code} loadSurahErrorLabel blank", s.loadSurahErrorLabel.isNotBlank())
+      assertTrue("${lang.code} emptySurahResponseLabel blank", s.emptySurahResponseLabel.isNotBlank())
+      assertTrue("${lang.code} meaningLabel blank", s.meaningLabel.isNotBlank())
+      assertTrue("${lang.code} functionalityLabel blank", s.functionalityLabel.isNotBlank())
+      assertTrue("${lang.code} favorableForLabel blank", s.favorableForLabel.isNotBlank())
+      assertTrue("${lang.code} cautionLabel blank", s.cautionLabel.isNotBlank())
+    }
+  }
+
+  @Test
+  fun divineNamesMeaningsAndLunarMansionFunctionsAreComplete() {
+    assertTrue(AsmaUlHusnaCatalog.allNames.all { it.meaningEn.isNotBlank() && it.meaningAr.isNotBlank() })
+    assertTrue(
+      LunarMansionsCatalog.allMansions.all {
+        it.functionalityEn.isNotBlank() &&
+          it.functionalityAr.isNotBlank() &&
+          it.cautionEn.isNotBlank() &&
+          it.cautionAr.isNotBlank()
+      }
+    )
+
+    val ar = com.example.localization.AppLocalization.stringsFor("ar")
+    val en = com.example.localization.AppLocalization.stringsFor("en")
+    val ha = com.example.localization.AppLocalization.stringsFor("ha")
+    val rahman = AsmaUlHusnaCatalog.getByNumber(1)
+    assertEquals(rahman.meaningAr, ar.divineNameMeaning(rahman))
+    assertEquals(rahman.meaningEn, en.divineNameMeaning(rahman))
+    assertTrue(ha.divineNameMeaning(rahman).contains("Rahama"))
+
+    AsmaUlHusnaCatalog.allNames.forEach { name ->
+      val hausaMeaning = ha.divineNameMeaning(name)
+      assertTrue("Blank Hausa meaning for #${name.number}", hausaMeaning.isNotBlank())
+      assertTrue(
+        "Hausa meaning for #${name.number} should differ from English",
+        hausaMeaning != name.meaningEn,
+      )
+    }
+
+    val firstMansion = LunarMansionsCatalog.getByIndex(1)
+    assertEquals(firstMansion.functionalityAr, ar.mansionFunctionality(firstMansion))
+    assertEquals(firstMansion.functionalityEn, en.mansionFunctionality(firstMansion))
+  }
 }

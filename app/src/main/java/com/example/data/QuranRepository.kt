@@ -10,10 +10,19 @@ data class SurahAyah(
   val arabicText: String,
 )
 
+enum class SurahErrorKind {
+  NETWORK_OR_LOAD_FAILED,
+  EMPTY_RESPONSE,
+}
+
 sealed interface SurahTextState {
   data object Loading : SurahTextState
   data class Success(val surahNumber: Int, val ayahs: List<SurahAyah>, val fromOfflineCache: Boolean) : SurahTextState
-  data class Error(val surahNumber: Int, val message: String) : SurahTextState
+  data class Error(
+    val surahNumber: Int,
+    val errorKind: SurahErrorKind = SurahErrorKind.NETWORK_OR_LOAD_FAILED,
+    val detail: String? = null,
+  ) : SurahTextState
 }
 
 class QuranRepository(
@@ -74,11 +83,15 @@ class QuranRepository(
       }
       return@withContext SurahTextState.Error(
         surahNumber = surahNumber,
-        message = e.localizedMessage ?: "Unable to load Surah text. Check internet connection.",
+        errorKind = SurahErrorKind.NETWORK_OR_LOAD_FAILED,
+        detail = e.localizedMessage,
       )
     }
 
-    SurahTextState.Error(surahNumber, "Empty Surah response received.")
+    SurahTextState.Error(
+      surahNumber = surahNumber,
+      errorKind = SurahErrorKind.EMPTY_RESPONSE,
+    )
   }
 
   companion object {

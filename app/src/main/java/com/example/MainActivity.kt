@@ -1,6 +1,7 @@
 package com.example
 
 import android.Manifest
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -25,12 +26,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.Icon
@@ -55,6 +56,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,8 +78,10 @@ import com.example.ui.screens.CosmosMansionsScreen
 import com.example.ui.screens.NamesAbjadScreen
 import com.example.ui.screens.SurahsScreen
 import com.example.ui.screens.TodayDashboardScreen
+import com.example.ui.TimeFormatting
 import com.example.ui.theme.SeawayFalakTheme
 import java.time.ZoneId
+import java.util.Locale
 
 private enum class AppTab {
   TODAY, SURAHS, NAMES, COSMOS
@@ -138,6 +143,8 @@ class MainActivity : ComponentActivity() {
           onSelectLanguage = viewModel::setLanguage,
           onSelectLocation = viewModel::setLocation,
           onAutoDetectLocation = triggerAutoDetect,
+          onSearchLocations = viewModel::searchLocations,
+          onClearLocationSearch = viewModel::clearLocationSearch,
           onApplyDateTime = viewModel::setCustomDateTime,
           onResetToLive = viewModel::resetToLive,
           onToggleTheme = { viewModel.setDarkTheme(!state.settings.darkTheme) },
@@ -157,6 +164,8 @@ private fun SeawayFalakApp(
   onSelectLanguage: (String) -> Unit,
   onSelectLocation: (com.example.data.CityLocation) -> Unit,
   onAutoDetectLocation: () -> Unit,
+  onSearchLocations: (String) -> Unit,
+  onClearLocationSearch: () -> Unit,
   onApplyDateTime: (java.time.LocalDate, java.time.LocalTime) -> Unit,
   onResetToLive: () -> Unit,
   onToggleTheme: () -> Unit,
@@ -184,17 +193,38 @@ private fun SeawayFalakApp(
     runCatching { ZoneId.of(state.selectedLocation.timeZoneId) }.getOrElse { ZoneId.systemDefault() }
   }
 
+  val targetLocale = remember(state.settings.languageCode) {
+    TimeFormatting.localeFor(state.settings.languageCode).also { Locale.setDefault(it) }
+  }
+  val baseContext = LocalContext.current
+  val baseConfig = LocalConfiguration.current
+  val localizedConfig = remember(baseConfig, targetLocale) {
+    Configuration(baseConfig).apply {
+      setLocale(targetLocale)
+      setLayoutDirection(targetLocale)
+    }
+  }
+  val localizedContext = remember(baseContext, localizedConfig) {
+    baseContext.createConfigurationContext(localizedConfig)
+  }
+
   val navItems = remember(strings) {
     listOf(
       Triple(AppTab.TODAY, strings.tabToday, Icons.Filled.Today to Icons.Outlined.Today),
-      Triple(AppTab.SURAHS, strings.tabSurahs, Icons.Filled.MenuBook to Icons.Outlined.MenuBook),
+      Triple(
+        AppTab.SURAHS,
+        strings.tabSurahs,
+        Icons.AutoMirrored.Filled.MenuBook to Icons.AutoMirrored.Outlined.MenuBook,
+      ),
       Triple(AppTab.NAMES, strings.tabNames, Icons.Filled.AutoAwesome to Icons.Outlined.AutoAwesome),
       Triple(AppTab.COSMOS, strings.tabCosmos, Icons.Filled.NightsStay to Icons.Outlined.NightsStay),
     )
   }
 
   CompositionLocalProvider(
-    LocalLayoutDirection provides if (isRtlLang) LayoutDirection.Rtl else LayoutDirection.Ltr
+    LocalLayoutDirection provides if (isRtlLang) LayoutDirection.Rtl else LayoutDirection.Ltr,
+    LocalConfiguration provides localizedConfig,
+    LocalContext provides localizedContext,
   ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
       val useNavRail = maxWidth >= 680.dp
@@ -273,7 +303,7 @@ private fun SeawayFalakApp(
                 .widthIn(max = 760.dp),
               verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-              SacredHeaderBanner()
+              SacredHeaderBanner(contentDescription = strings.sacredHeaderDesc)
 
               UniversalControlBar(
                 strings = strings,
@@ -336,40 +366,50 @@ private fun SeawayFalakApp(
         }
       }
     }
-  }
 
-  if (showLanguageSheet) {
-    LanguagePickerSheet(
-      strings = strings,
-      selectedCode = state.settings.languageCode,
-      onSelect = onSelectLanguage,
-      onDismiss = { showLanguageSheet = false },
-    )
-  }
+    if (showLanguageSheet) {
+      LanguagePickerSheet(
+        strings = strings,
+        selectedCode = state.settings.languageCode,
+        onSelect = onSelectLanguage,
+        onDismiss = { showLanguageSheet = false },
+      )
+    }
 
-  if (showLocationSheet) {
-    LocationPickerSheet(
-      strings = strings,
-      languageCode = state.settings.languageCode,
-      currentLocation = state.selectedLocation,
-      isAutoLocation = state.settings.isAutoLocation,
-      isDetectingLocation = state.isDetectingLocation,
-      permissionDenied = state.locationPermissionDenied,
-      onAutoDetectClick = onAutoDetectLocation,
-      onSelectLocation = onSelectLocation,
-      onDismiss = { showLocationSheet = false },
-    )
-  }
+    if (showLocationSheet) {
+      LocationPickerSheet(
+        strings = strings,
+        languageCode = state.settings.languageCode,
+        currentLocation = state.selectedLocation,
+        isAutoLocation = state.settings.isAutoLocation,
+        isDetectingLocation = state.isDetectingLocation,
+        permissionDenied = state.locationPermissionDenied,
+        onlineResults = state.locationSearchResults,
+        isSearchingOnline = state.isSearchingLocations,
+        onlineSearchFailed = state.locationSearchFailed,
+        onSearchQueryChange = onSearchLocations,
+        onAutoDetectClick = onAutoDetectLocation,
+        onSelectLocation = { city ->
+          onSelectLocation(city)
+          onClearLocationSearch()
+        },
+        onDismiss = {
+          onClearLocationSearch()
+          showLocationSheet = false
+        },
+      )
+    }
 
-  if (showDateTimePicker) {
-    DateTimePickerFlow(
-      strings = strings,
-      activeInstantMillis = state.activeInstantMillis,
-      zoneId = zoneId,
-      isLiveMode = state.isLiveMode,
-      onApplyDateTime = onApplyDateTime,
-      onResetToLive = onResetToLive,
-      onDismiss = { showDateTimePicker = false },
-    )
+    if (showDateTimePicker) {
+      DateTimePickerFlow(
+        strings = strings,
+        activeInstantMillis = state.activeInstantMillis,
+        zoneId = zoneId,
+        isLiveMode = state.isLiveMode,
+        onApplyDateTime = onApplyDateTime,
+        onResetToLive = onResetToLive,
+        onDismiss = { showDateTimePicker = false },
+      )
+    }
   }
 }

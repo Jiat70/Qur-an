@@ -15,6 +15,7 @@ import com.example.data.QuranRepository
 import com.example.data.SurahCatalog
 import com.example.data.SurahInfo
 import com.example.data.SurahTextState
+import com.example.data.UniversalLocationSearchRepository
 import com.example.data.UserPreferencesRepository
 import com.example.data.UserSettings
 import com.example.data.WorldLocationsCatalog
@@ -29,6 +30,7 @@ import com.example.domain.CycleStartAnchor
 import com.example.domain.MoonriseTiming
 import com.example.domain.PlanetaryTiming
 import com.example.domain.SiderealMoonState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,12 +76,17 @@ data class FalakUiState(
   val customAbjadResult: AbjadResult = AbjadCalculator.calculate("رفيع درجة ودود", includeAl = true),
   val isDetectingLocation: Boolean = false,
   val locationPermissionDenied: Boolean = false,
+  val locationSearchResults: List<CityLocation> = emptyList(),
+  val isSearchingLocations: Boolean = false,
+  val locationSearchFailed: Boolean = false,
   val prefsLoaded: Boolean = false,
 )
 
 class FalakViewModel(application: Application) : AndroidViewModel(application) {
   private val prefsRepo = UserPreferencesRepository(application)
   private val locationDetector = DeviceLocationDetector(application)
+  private val locationSearchRepo = UniversalLocationSearchRepository()
+  private var locationSearchJob: Job? = null
   private val quranRepo = QuranRepository(
     api = QuranApiService.create(),
     dao = SurahCacheDatabase.getInstance(application).surahCacheDao(),
@@ -151,14 +158,18 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
 
   private fun refreshNow() {
     val instant = if (isLiveMode) System.currentTimeMillis() else customInstantMillis
+    val current = _uiState.value
     val next = computeState(
       settings = cachedSettings,
       location = cachedLocation,
       isLive = isLiveMode,
       instantMillis = instant,
-      existingTextStates = _uiState.value.surahTextStates,
-      customInput = _uiState.value.customAbjadInput,
-      customResult = _uiState.value.customAbjadResult,
+      existingTextStates = current.surahTextStates,
+      customInput = current.customAbjadInput,
+      customResult = current.customAbjadResult,
+      locationSearchResults = current.locationSearchResults,
+      isSearchingLocations = current.isSearchingLocations,
+      locationSearchFailed = current.locationSearchFailed,
     )
     _uiState.value = next
   }
@@ -171,6 +182,9 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
     existingTextStates: Map<Int, SurahTextState> = emptyMap(),
     customInput: String = "رفيع درجة ودود",
     customResult: AbjadResult = AbjadCalculator.calculate("رفيع درجة ودود", includeAl = true),
+    locationSearchResults: List<CityLocation> = emptyList(),
+    isSearchingLocations: Boolean = false,
+    locationSearchFailed: Boolean = false,
   ): FalakUiState {
     val zoneId = runCatching { ZoneId.of(location.timeZoneId) }.getOrElse { ZoneId.systemDefault() }
     val anchor = settings.cycleStartAnchor
@@ -327,6 +341,9 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
       customAbjadResult = customResult,
       isDetectingLocation = isDetectingLocationFlag,
       locationPermissionDenied = locationPermissionDeniedFlag,
+      locationSearchResults = locationSearchResults,
+      isSearchingLocations = isSearchingLocations,
+      locationSearchFailed = locationSearchFailed,
       prefsLoaded = prefsLoadedFlag,
     )
   }
@@ -339,7 +356,12 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
       isDetectingLocationFlag = true
       locationPermissionDeniedFlag = !locationDetector.hasLocationPermission()
       refreshNow()
-      when (val result = locationDetector.detectCurrentLocation(allowNetworkFallbackIfNoPermission)) {
+      when (
+        val result = locationDetector.detectCurrentLocation(
+          allowNetworkFallbackIfNoPermission = allowNetworkFallbackIfNoPermission,
+          languageCode = cachedSettings.languageCode,
+        )
+      ) {
         is LocationDetectionResult.Success -> {
           prefsRepo.setAutoDetectedLocation(result.location)
         }
@@ -358,6 +380,44 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
   fun onLocationPermissionResult(granted: Boolean) {
     locationPermissionDeniedFlag = !granted
     detectLocationNow(allowNetworkFallbackIfNoPermission = true)
+  }
+
+  fun searchLocations(query: String) {
+    locationSearchJob?.cancel()
+    val trimmed = query.trim()
+    if (trimmed.length < 2) {
+      _uiState.update {
+        it.copy(
+          locationSearchResults = emptyList(),
+          isSearchingLocations = false,
+          locationSearchFailed = false,
+        )
+      }
+      return
+    }
+    locationSearchJob = viewModelScope.launch {
+      _uiState.update { it.copy(isSearchingLocations = true, locationSearchFailed = false) }
+      delay(350L)
+      val outcome = locationSearchRepo.searchWorldwide(trimmed, cachedSettings.languageCode)
+      _uiState.update {
+        it.copy(
+          locationSearchResults = outcome.results,
+          isSearchingLocations = false,
+          locationSearchFailed = outcome.networkFailed,
+        )
+      }
+    }
+  }
+
+  fun clearLocationSearch() {
+    locationSearchJob?.cancel()
+    _uiState.update {
+      it.copy(
+        locationSearchResults = emptyList(),
+        isSearchingLocations = false,
+        locationSearchFailed = false,
+      )
+    }
   }
 
   fun setLanguage(code: String) {

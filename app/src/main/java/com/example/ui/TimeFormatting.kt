@@ -6,17 +6,26 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object TimeFormatting {
-  private fun localeFor(languageCode: String): Locale = when (languageCode) {
-    "ar" -> Locale("ar")
+  fun localeFor(languageCode: String): Locale = when (languageCode) {
+    "ar" -> Locale.forLanguageTag("ar")
     "fr" -> Locale.FRENCH
-    "es" -> Locale("es")
-    "tr" -> Locale("tr")
-    "ms" -> Locale("ms")
-    "ur" -> Locale("ur")
-    "ha" -> Locale("ha")
-    "yo" -> Locale("yo")
+    "es" -> Locale.forLanguageTag("es")
+    "tr" -> Locale.forLanguageTag("tr")
+    "ms" -> Locale.forLanguageTag("ms")
+    "ur" -> Locale.forLanguageTag("ur")
+    "ha" -> Locale.forLanguageTag("ha")
+    "yo" -> Locale.forLanguageTag("yo")
     "zh" -> Locale.SIMPLIFIED_CHINESE
     else -> Locale.US
+  }
+
+  fun localizedCountryName(countryCode: String, fallback: String, languageCode: String): String {
+    val cleanCode = countryCode.trim().uppercase(Locale.US)
+    if (cleanCode.length != 2) return fallback
+    return runCatching {
+      val display = Locale.Builder().setRegion(cleanCode).build().getDisplayCountry(localeFor(languageCode))
+      if (display.isNotBlank() && !display.equals(cleanCode, ignoreCase = true)) display else fallback
+    }.getOrDefault(fallback)
   }
 
   fun formatTime(millis: Long, zoneId: ZoneId, languageCode: String = "en"): String {

@@ -24,12 +24,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.NightlightRound
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WbSunny
@@ -94,10 +96,12 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.Locale
 
 @Composable
 fun SacredHeaderBanner(
   modifier: Modifier = Modifier,
+  contentDescription: String = "Celestial geometric sacred header",
 ) {
   Box(
     modifier = modifier
@@ -107,7 +111,7 @@ fun SacredHeaderBanner(
   ) {
     Image(
       painter = painterResource(id = R.drawable.img_celestial_banner_1796932802823),
-      contentDescription = "Celestial geometric sacred header",
+      contentDescription = contentDescription,
       contentScale = ContentScale.Crop,
       modifier = Modifier
         .matchParentSize(),
@@ -516,6 +520,10 @@ fun LocationPickerSheet(
   isAutoLocation: Boolean,
   isDetectingLocation: Boolean,
   permissionDenied: Boolean,
+  onlineResults: List<CityLocation>,
+  isSearchingOnline: Boolean,
+  onlineSearchFailed: Boolean,
+  onSearchQueryChange: (String) -> Unit,
   onAutoDetectClick: () -> Unit,
   onSelectLocation: (CityLocation) -> Unit,
   onDismiss: () -> Unit,
@@ -524,12 +532,34 @@ fun LocationPickerSheet(
   var searchQuery by remember { mutableStateOf("") }
   val autoLabels = remember(languageCode) { AppLocalization.autoLocationLabelsFor(languageCode) }
 
-  val matchingCities = remember(searchQuery, selectedCountry) {
+  val localizedCountries = remember(languageCode) {
+    WorldLocationsCatalog.countryEntries
+      .map { (englishName, code) ->
+        englishName to TimeFormatting.localizedCountryName(code, englishName, languageCode)
+      }
+      .sortedBy { it.second.lowercase(TimeFormatting.localeFor(languageCode)) }
+  }
+
+  val matchingCities = remember(searchQuery, selectedCountry, languageCode, onlineResults) {
     val q = searchQuery.trim().lowercase()
     if (q.isNotEmpty()) {
-      WorldLocationsCatalog.allCities.filter {
-        it.city.lowercase().contains(q) || it.country.lowercase().contains(q)
+      val offlineMatches = WorldLocationsCatalog.allCities.filter { city ->
+        val localCountry = WorldLocationsCatalog.displayCountry(city, languageCode)
+        city.city.lowercase().contains(q) ||
+          city.country.lowercase().contains(q) ||
+          localCountry.lowercase().contains(q) ||
+          city.countryCode.lowercase() == q ||
+          (city.region?.lowercase()?.contains(q) == true)
       }
+      val seenKeys = mutableSetOf<String>()
+      val merged = mutableListOf<CityLocation>()
+      (offlineMatches + onlineResults).forEach { item ->
+        val key = "${item.city.lowercase()}_${item.countryCode.lowercase()}_${String.format(Locale.US, "%.1f_%.1f", item.latitude, item.longitude)}"
+        if (seenKeys.add(key)) merged.add(item)
+      }
+      merged
+    } else if (selectedCountry.isEmpty()) {
+      WorldLocationsCatalog.allCities
     } else {
       WorldLocationsCatalog.citiesForCountry(selectedCountry)
     }
@@ -579,8 +609,9 @@ fun LocationPickerSheet(
 
       if (isAutoLocation) {
         Spacer(modifier = Modifier.height(6.dp))
+        val activeCountryLabel = WorldLocationsCatalog.displayCountry(currentLocation, languageCode)
         Text(
-          text = "${autoLabels.autoBadge}: ${currentLocation.city}, ${currentLocation.country} (${String.format("%.2f°, %.2f°", currentLocation.latitude, currentLocation.longitude)})",
+          text = "${autoLabels.autoBadge}: ${currentLocation.city}, $activeCountryLabel (${String.format(Locale.US, "%.2f°, %.2f°", currentLocation.latitude, currentLocation.longitude)})",
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.secondary,
         )
@@ -596,12 +627,33 @@ fun LocationPickerSheet(
       Spacer(modifier = Modifier.height(10.dp))
       OutlinedTextField(
         value = searchQuery,
-        onValueChange = { searchQuery = it },
+        onValueChange = {
+          searchQuery = it
+          onSearchQueryChange(it)
+        },
         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = {
+          if (searchQuery.isNotEmpty()) {
+            IconButton(
+              onClick = {
+                searchQuery = ""
+                onSearchQueryChange("")
+              },
+              modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .testTag("location_search_clear_button"),
+            ) {
+              Icon(Icons.Default.Close, contentDescription = strings.clearSearchLabel)
+            }
+          }
+        },
         placeholder = { Text("${strings.searchHint} (${strings.countryLabel} / ${strings.cityLabel})") },
         singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+          .fillMaxWidth()
+          .testTag("location_search_input"),
       )
+
       if (searchQuery.isBlank()) {
         Spacer(modifier = Modifier.height(10.dp))
         Text(
@@ -616,55 +668,129 @@ fun LocationPickerSheet(
             .horizontalScroll(rememberScrollState()),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          WorldLocationsCatalog.countries.forEach { country ->
+          FilterChip(
+            selected = selectedCountry.isEmpty(),
+            onClick = { selectedCountry = "" },
+            modifier = Modifier
+              .minimumInteractiveComponentSize()
+              .testTag("country_chip_all"),
+            label = { Text(strings.allCountriesLabel) },
+          )
+          localizedCountries.forEach { (englishCountry, localizedLabel) ->
             FilterChip(
-              selected = country == selectedCountry,
-              onClick = { selectedCountry = country },
-              label = { Text(country) },
+              selected = englishCountry == selectedCountry,
+              onClick = { selectedCountry = englishCountry },
+              modifier = Modifier.minimumInteractiveComponentSize(),
+              label = { Text(localizedLabel) },
+            )
+          }
+        }
+      } else {
+        Spacer(modifier = Modifier.height(8.dp))
+        if (isSearchingOnline) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+            Text(
+              text = strings.searchingLocationsLabel,
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        } else if (onlineSearchFailed) {
+          Text(
+            text = strings.onlineSearchOfflineHint,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        } else if (onlineResults.isNotEmpty()) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Default.Public,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.secondary,
+              modifier = Modifier.size(14.dp),
+            )
+            Text(
+              text = strings.worldwideResultsLabel,
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.secondary,
             )
           }
         }
       }
-      Spacer(modifier = Modifier.height(10.dp))
+
+      Spacer(modifier = Modifier.height(8.dp))
       Text(
-        text = strings.cityLabel,
+        text = "${strings.cityLabel} (${matchingCities.size})",
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       Spacer(modifier = Modifier.height(6.dp))
-      LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
-        items(matchingCities, key = { "${it.country}_${it.city}" }) { city ->
-          val isSelected = city.city == currentLocation.city && city.country == currentLocation.country
-          Surface(
-            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier
-              .fillMaxWidth()
-              .clickable {
-                onSelectLocation(city)
-                onDismiss()
-              },
-          ) {
-            Row(
+
+      if (matchingCities.isEmpty() && !isSearchingOnline) {
+        Text(
+          text = strings.noLocationsFoundLabel,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(vertical = 18.dp),
+        )
+      } else {
+        LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+          items(
+            matchingCities,
+            key = { "${it.countryCode}_${it.city}_${it.region.orEmpty()}_${it.latitude}_${it.longitude}" },
+          ) { city ->
+            val isSelected = city.city == currentLocation.city && city.countryCode == currentLocation.countryCode
+            val displayCountry = WorldLocationsCatalog.displayCountry(city, languageCode)
+            val titleLine = if (!city.region.isNullOrBlank()) {
+              "${city.city}, ${city.region}, $displayCountry"
+            } else {
+              "${city.city}, $displayCountry"
+            }
+            Surface(
+              color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+              shape = RoundedCornerShape(12.dp),
               modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
+                .minimumInteractiveComponentSize()
+                .clickable {
+                  onSelectLocation(city)
+                  onDismiss()
+                },
             ) {
-              Column {
-                Text(
-                  text = "${city.city}, ${city.country}",
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = "${city.timeZoneId} • ${String.format("%.2f°, %.2f°", city.latitude, city.longitude)}",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
-              if (isSelected) {
-                Icon(Icons.Default.Check, contentDescription = strings.selectedLabel, tint = MaterialTheme.colorScheme.primary)
+              Row(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text = titleLine,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Text(
+                    text = "${city.timeZoneId} • ${String.format(Locale.US, "%.2f°, %.2f°", city.latitude, city.longitude)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+                if (isSelected) {
+                  Icon(
+                    Icons.Default.Check,
+                    contentDescription = strings.selectedLabel,
+                    tint = MaterialTheme.colorScheme.primary,
+                  )
+                }
               }
             }
           }

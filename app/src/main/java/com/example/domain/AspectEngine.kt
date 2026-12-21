@@ -56,4 +56,41 @@ object AspectEngine {
       )
     }
   }
+
+  private fun canonicalEnglishName(aspect: AspectType): String = when (aspect) {
+    AspectType.CONJUNCTION -> "conjunction"
+    AspectType.SEXTILE -> "sextile"
+    AspectType.SQUARE -> "square"
+    AspectType.TRINE -> "trine"
+    AspectType.OPPOSITION -> "opposition"
+  }
+
+  private fun canonicalArabicName(aspect: AspectType): String = when (aspect) {
+    AspectType.CONJUNCTION -> "اقتران"
+    AspectType.SEXTILE -> "تسديس"
+    AspectType.SQUARE -> "تربيع"
+    AspectType.TRINE -> "تثليث"
+    AspectType.OPPOSITION -> "مقابلة"
+  }
+
+  fun matchesAspectQuery(
+    row: AspectTableRow,
+    query: String,
+    localizedAspectName: String,
+    extraTokens: List<String> = emptyList(),
+  ): Boolean {
+    val q = query.trim().lowercase()
+    if (q.isEmpty()) return true
+    val angleStr = row.aspect.angleDeg.toString()
+    val actualStr = String.format(java.util.Locale.US, "%.1f", row.actualAngleDeg)
+    val qNoDeg = q.removeSuffix("°").trim()
+
+    if (localizedAspectName.lowercase().contains(q)) return true
+    if (canonicalEnglishName(row.aspect).contains(q)) return true
+    if (canonicalArabicName(row.aspect).contains(q)) return true
+    if (row.aspect.symbol.contains(q)) return true
+    if (angleStr == qNoDeg || actualStr.contains(qNoDeg)) return true
+    if (row.waxingIndex.toString() == q.removePrefix("#") || row.waningIndex.toString() == q.removePrefix("#")) return true
+    return extraTokens.any { it.lowercase().contains(q) }
+  }
 }

@@ -230,8 +230,11 @@ fun SurahsScreen(
                     ) {
                       Column(modifier = Modifier.weight(1f)) {
                         Text(
-                          text = if (strings.languageCode == "ar") "${surah.number}. سورة ${surah.arabicName}"
-                          else "${surah.number}. ${surah.transliteration} • ${surah.englishName}",
+                          text = when (strings.languageCode) {
+                            "ar" -> "${surah.number}. سورة ${surah.arabicName}"
+                            "en" -> "${surah.number}. ${surah.transliteration} • ${surah.englishName}"
+                            else -> "${surah.number}. ${surah.transliteration}"
+                          },
                           style = MaterialTheme.typography.titleMedium,
                           color = MaterialTheme.colorScheme.onSurface,
                         )

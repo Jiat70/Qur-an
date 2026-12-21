@@ -91,6 +91,25 @@ data class LocalizedStrings(
   val aspectLabel: String,
   val degreesLabel: String,
   val cycleStartAnchorLabel: String,
+  val searchAspectHint: String,
+  val inspectAnyLabel: String,
+  val resetToActiveLabel: String,
+  val noMatchingAspectsLabel: String,
+  val clearSearchLabel: String,
+  val searchingLocationsLabel: String,
+  val worldwideResultsLabel: String,
+  val noLocationsFoundLabel: String,
+  val onlineSearchOfflineHint: String,
+  val allCountriesLabel: String,
+  val decreaseFontSizeLabel: String,
+  val increaseFontSizeLabel: String,
+  val sacredHeaderDesc: String,
+  val loadSurahErrorLabel: String,
+  val emptySurahResponseLabel: String,
+  val meaningLabel: String,
+  val functionalityLabel: String,
+  val favorableForLabel: String,
+  val cautionLabel: String,
 ) {
   fun revelationLabel(isMakki: Boolean): String = if (isMakki) makkiLabel else madaniLabel
 
@@ -125,8 +144,8 @@ data class LocalizedStrings(
   }
 
   fun surahHeaderSubtitle(surah: SurahInfo): String = when (languageCode) {
-    "ar" -> "${revelationLabel(surah.isMakki)} • ${surah.ayahCount} $ayahsLabel"
-    else -> "${surah.englishName} (${revelationLabel(surah.isMakki)})"
+    "en" -> "${surah.englishName} (${revelationLabel(surah.isMakki)})"
+    else -> "${revelationLabel(surah.isMakki)} • ${surah.ayahCount} $ayahsLabel"
   }
 
   fun divineNameHeadline(name: DivineName): String = when (languageCode) {
@@ -134,10 +153,13 @@ data class LocalizedStrings(
     else -> name.transliteration
   }
 
-  fun divineNameSubline(name: DivineName): String = when (languageCode) {
-    "ar" -> "$divineNameLabel #${name.number} / 99"
+  fun divineNameMeaning(name: DivineName): String = when (languageCode) {
+    "ar", "ur" -> name.meaningAr
+    "ha" -> com.example.data.HausaDivineNameMeanings.meaningFor(name.number)
     else -> name.meaningEn
   }
+
+  fun divineNameSubline(name: DivineName): String = divineNameMeaning(name)
 
   fun mansionHeadline(mansion: LunarMansionInfo): String = when (languageCode) {
     "ar" -> mansion.arabicName
@@ -145,13 +167,23 @@ data class LocalizedStrings(
   }
 
   fun mansionSubline(mansion: LunarMansionInfo): String = when (languageCode) {
-    "ar" -> "${mansion.arabicTitle} • ${zodiacSignName(mansion.siderealSign)} (${elementName(mansion.element)})"
+    "ar", "ur" -> "${mansion.arabicTitle} • ${zodiacSignName(mansion.siderealSign)} (${elementName(mansion.element)})"
     else -> "${mansion.englishTitle} • ${zodiacSignName(mansion.siderealSign)} (${elementName(mansion.element)})"
   }
 
   fun mansionNote(mansion: LunarMansionInfo): String = when (languageCode) {
-    "ar" -> mansion.arabicNote
+    "ar", "ur" -> mansion.arabicNote
     else -> mansion.traditionalNote
+  }
+
+  fun mansionFunctionality(mansion: LunarMansionInfo): String = when (languageCode) {
+    "ar", "ur" -> mansion.functionalityAr
+    else -> mansion.functionalityEn
+  }
+
+  fun mansionCaution(mansion: LunarMansionInfo): String = when (languageCode) {
+    "ar", "ur" -> mansion.cautionAr
+    else -> mansion.cautionEn
   }
 }
 
@@ -570,6 +602,25 @@ object AppLocalization {
       aspectLabel = "الاتصال",
       degreesLabel = "الدرجات",
       cycleStartAnchorLabel = "بداية الدورة اليومية",
+      searchAspectHint = "ابحث عن اتصال، درجة، رقم، سورة أو اسم...",
+      inspectAnyLabel = "عرض اتصالات:",
+      resetToActiveLabel = "العودة للنشط",
+      noMatchingAspectsLabel = "لا توجد اتصالات مطابقة لبحثك.",
+      clearSearchLabel = "مسح البحث",
+      searchingLocationsLabel = "جاري البحث عن المدن حول العالم...",
+      worldwideResultsLabel = "نتائج عالمية مباشرة",
+      noLocationsFoundLabel = "لم يتم العثور على مدينة مطابقة.",
+      onlineSearchOfflineHint = "البحث العالمي غير متاح الآن؛ يتم عرض القائمة المحلية.",
+      allCountriesLabel = "الكل",
+      decreaseFontSizeLabel = "تصغير حجم الخط العربي",
+      increaseFontSizeLabel = "تكبير حجم الخط العربي",
+      sacredHeaderDesc = "ترويسة هندسية سماوية",
+      loadSurahErrorLabel = "تعذّر تحميل نص السورة. تحقق من اتصال الإنترنت.",
+      emptySurahResponseLabel = "تم استلام استجابة فارغة للسورة.",
+      meaningLabel = "المعنى",
+      functionalityLabel = "الوظيفة والخواص",
+      favorableForLabel = "مناسب لـ",
+      cautionLabel = "تنبيه",
     )
     "fr" -> LocalizedStrings(
       languageCode = "fr",
@@ -648,6 +699,25 @@ object AppLocalization {
       aspectLabel = "Aspect",
       degreesLabel = "Degrés",
       cycleStartAnchorLabel = "Début du cycle",
+      searchAspectHint = "Chercher aspect, degré, #, sourate ou nom...",
+      inspectAnyLabel = "Voir les aspects de :",
+      resetToActiveLabel = "Revenir à l'actif",
+      noMatchingAspectsLabel = "Aucun aspect correspondant.",
+      clearSearchLabel = "Effacer",
+      searchingLocationsLabel = "Recherche mondiale de villes...",
+      worldwideResultsLabel = "Résultats mondiaux en direct",
+      noLocationsFoundLabel = "Aucune ville trouvée.",
+      onlineSearchOfflineHint = "Recherche en ligne indisponible ; liste hors ligne affichée.",
+      allCountriesLabel = "Tous",
+      decreaseFontSizeLabel = "Réduire la taille du texte arabe",
+      increaseFontSizeLabel = "Augmenter la taille du texte arabe",
+      sacredHeaderDesc = "Bannière céleste géométrique",
+      loadSurahErrorLabel = "Impossible de charger la sourate. Vérifiez votre connexion.",
+      emptySurahResponseLabel = "Réponse vide reçue pour la sourate.",
+      meaningLabel = "Signification",
+      functionalityLabel = "Fonction et usage",
+      favorableForLabel = "Favorable pour",
+      cautionLabel = "Prudence",
     )
     "es" -> LocalizedStrings(
       languageCode = "es",
@@ -726,6 +796,25 @@ object AppLocalization {
       aspectLabel = "Aspecto",
       degreesLabel = "Grados",
       cycleStartAnchorLabel = "Inicio del ciclo",
+      searchAspectHint = "Buscar aspecto, grado, #, sura o nombre...",
+      inspectAnyLabel = "Ver aspectos de:",
+      resetToActiveLabel = "Volver al activo",
+      noMatchingAspectsLabel = "No hay aspectos que coincidan.",
+      clearSearchLabel = "Borrar",
+      searchingLocationsLabel = "Buscando ciudades en todo el mundo...",
+      worldwideResultsLabel = "Resultados mundiales en vivo",
+      noLocationsFoundLabel = "No se encontraron ciudades.",
+      onlineSearchOfflineHint = "Búsqueda en línea no disponible; mostrando lista local.",
+      allCountriesLabel = "Todos",
+      decreaseFontSizeLabel = "Reducir tamaño de fuente árabe",
+      increaseFontSizeLabel = "Aumentar tamaño de fuente árabe",
+      sacredHeaderDesc = "Encabezado celestial geométrico",
+      loadSurahErrorLabel = "No se pudo cargar la sura. Revisa tu conexión.",
+      emptySurahResponseLabel = "Se recibió una respuesta vacía de la sura.",
+      meaningLabel = "Significado",
+      functionalityLabel = "Función y propósito",
+      favorableForLabel = "Favorable para",
+      cautionLabel = "Precaución",
     )
     "tr" -> LocalizedStrings(
       languageCode = "tr",
@@ -804,6 +893,25 @@ object AppLocalization {
       aspectLabel = "Açı",
       degreesLabel = "Derece",
       cycleStartAnchorLabel = "Döngü Başlangıcı",
+      searchAspectHint = "Açı, derece, #, sure veya esma ara...",
+      inspectAnyLabel = "Açıları görüntüle:",
+      resetToActiveLabel = "Aktife dön",
+      noMatchingAspectsLabel = "Eşleşen açı bulunamadı.",
+      clearSearchLabel = "Temizle",
+      searchingLocationsLabel = "Dünya genelinde şehir aranıyor...",
+      worldwideResultsLabel = "Canlı dünya sonuçları",
+      noLocationsFoundLabel = "Eşleşen şehir bulunamadı.",
+      onlineSearchOfflineHint = "Çevrimiçi arama kullanılamıyor; yerel liste gösteriliyor.",
+      allCountriesLabel = "Tümü",
+      decreaseFontSizeLabel = "Arapça yazı boyutunu küçült",
+      increaseFontSizeLabel = "Arapça yazı boyutunu büyüt",
+      sacredHeaderDesc = "Göksel geometrik başlık",
+      loadSurahErrorLabel = "Sure metni yüklenemedi. İnternet bağlantısını kontrol edin.",
+      emptySurahResponseLabel = "Sure için boş yanıt alındı.",
+      meaningLabel = "Anlamı",
+      functionalityLabel = "İşlev ve Amaç",
+      favorableForLabel = "Uygun olduğu işler",
+      cautionLabel = "Dikkat",
     )
     "ms" -> LocalizedStrings(
       languageCode = "ms",
@@ -882,6 +990,25 @@ object AppLocalization {
       aspectLabel = "Aspek",
       degreesLabel = "Darjah",
       cycleStartAnchorLabel = "Permulaan Kitaran",
+      searchAspectHint = "Cari aspek, darjah, #, surah atau nama...",
+      inspectAnyLabel = "Lihat aspek untuk:",
+      resetToActiveLabel = "Kembali ke aktif",
+      noMatchingAspectsLabel = "Tiada aspek yang sepadan.",
+      clearSearchLabel = "Padam",
+      searchingLocationsLabel = "Mencari bandar seluruh dunia...",
+      worldwideResultsLabel = "Keputusan carian global",
+      noLocationsFoundLabel = "Tiada bandar ditemui.",
+      onlineSearchOfflineHint = "Carian dalam talian tiada; memaparkan senarai tempatan.",
+      allCountriesLabel = "Semua",
+      decreaseFontSizeLabel = "Kecilkan saiz teks Arab",
+      increaseFontSizeLabel = "Besarkan saiz teks Arab",
+      sacredHeaderDesc = "Sepanduk geometri samawi",
+      loadSurahErrorLabel = "Gagal memuatkan surah. Semak sambungan internet.",
+      emptySurahResponseLabel = "Respons surah kosong diterima.",
+      meaningLabel = "Maksud",
+      functionalityLabel = "Fungsi & Kegunaan",
+      favorableForLabel = "Sesuai untuk",
+      cautionLabel = "Peringatan",
     )
     "ur" -> LocalizedStrings(
       languageCode = "ur",
@@ -960,6 +1087,25 @@ object AppLocalization {
       aspectLabel = "نظر",
       degreesLabel = "درجات",
       cycleStartAnchorLabel = "دورے کا آغاز",
+      searchAspectHint = "نظر، درجہ، نمبر، سورۃ یا اسم تلاش کریں...",
+      inspectAnyLabel = "نظرات دیکھیں:",
+      resetToActiveLabel = "فعال پر واپس جائیں",
+      noMatchingAspectsLabel = "کوئی مماثل نظر نہیں ملی۔",
+      clearSearchLabel = "صاف کریں",
+      searchingLocationsLabel = "دنیا بھر کے شہر تلاش کیے جا رہے ہیں...",
+      worldwideResultsLabel = "عالمی براہِ راست نتائج",
+      noLocationsFoundLabel = "کوئی شہر نہیں ملا۔",
+      onlineSearchOfflineHint = "آن لائن تلاش دستیاب نہیں؛ مقامی فہرست دکھائی جا رہی ہے۔",
+      allCountriesLabel = "تمام",
+      decreaseFontSizeLabel = "عربی فونٹ چھوٹا کریں",
+      increaseFontSizeLabel = "عربی فونٹ بڑا کریں",
+      sacredHeaderDesc = "فلکی جیومیٹرک عنوان",
+      loadSurahErrorLabel = "سورۃ لوڈ نہ ہو سکی۔ انٹرنیٹ کنکشن چیک کریں۔",
+      emptySurahResponseLabel = "سورۃ کا خالی جواب موصول ہوا۔",
+      meaningLabel = "معنی",
+      functionalityLabel = "افادیت اور مقصد",
+      favorableForLabel = "موزوں برائے",
+      cautionLabel = "احتیاط",
     )
     "ha" -> LocalizedStrings(
       languageCode = "ha",
@@ -1038,6 +1184,25 @@ object AppLocalization {
       aspectLabel = "Kusurwa",
       degreesLabel = "Digiri",
       cycleStartAnchorLabel = "Farkon Zagaye",
+      searchAspectHint = "Nemi kusurwa, digiri, #, sura ko suna...",
+      inspectAnyLabel = "Duba kusurwoyi na:",
+      resetToActiveLabel = "Koma kan na yanzu",
+      noMatchingAspectsLabel = "Ba a sami kusurwa da ta dace ba.",
+      clearSearchLabel = "Share",
+      searchingLocationsLabel = "Ana neman birane a duniya...",
+      worldwideResultsLabel = "Sakamakon duniya kai tsaye",
+      noLocationsFoundLabel = "Ba a sami birni ba.",
+      onlineSearchOfflineHint = "Binciken intanet ba ya samuwa; ana nuna jerin cikin manhaja.",
+      allCountriesLabel = "Duka",
+      decreaseFontSizeLabel = "Rage girman rubutun Larabci",
+      increaseFontSizeLabel = "Ƙara girman rubutun Larabci",
+      sacredHeaderDesc = "Taken falaki mai tsari",
+      loadSurahErrorLabel = "Ba a iya ɗauko sura ba. Duba haɗin intanet.",
+      emptySurahResponseLabel = "An karɓi amsar sura fanko.",
+      meaningLabel = "Ma'ana",
+      functionalityLabel = "Amfani da Ayyuka",
+      favorableForLabel = "Ya dace da",
+      cautionLabel = "Gargaɗi",
     )
     "yo" -> LocalizedStrings(
       languageCode = "yo",
@@ -1116,6 +1281,25 @@ object AppLocalization {
       aspectLabel = "Ìbáṣepọ̀",
       degreesLabel = "Ìwọ̀n",
       cycleStartAnchorLabel = "Ìbẹ̀rẹ̀ Àyíká",
+      searchAspectHint = "Ṣàwárí ìbáṣepọ̀, ìwọ̀n, #, súra tàbí orúkọ...",
+      inspectAnyLabel = "Wo ìbáṣepọ̀ fún:",
+      resetToActiveLabel = "Padà sí èyí tó ń ṣiṣẹ́",
+      noMatchingAspectsLabel = "Kò sí ìbáṣepọ̀ tó bá a mu.",
+      clearSearchLabel = "Pa rẹ́",
+      searchingLocationsLabel = "Ń ṣàwárí ìlú káàkiri àgbáyé...",
+      worldwideResultsLabel = "Àbájáde àgbáyé lọ́wọ́lọ́wọ́",
+      noLocationsFoundLabel = "Kò sí ìlú tó bá a mu.",
+      onlineSearchOfflineHint = "Ìwárí orí ayélujára kò sí; àtòjọ àbẹ́lé ló wà.",
+      allCountriesLabel = "Gbogbo",
+      decreaseFontSizeLabel = "Dín ìwọ̀n lẹ́tà Lárúbáwá kù",
+      increaseFontSizeLabel = "Mú ìwọ̀n lẹ́tà Lárúbáwá pọ̀ sí i",
+      sacredHeaderDesc = "Àkọlé ojú ọ̀run aláwòrán",
+      loadSurahErrorLabel = "Kò lè gba ọ̀rọ̀ súra wọlé. Ṣàyẹ̀wò ìsopọ̀ ayélujára.",
+      emptySurahResponseLabel = "Ìdáhùn súra òfo ni a rí.",
+      meaningLabel = "Ìtumọ̀",
+      functionalityLabel = "Iṣẹ́ àti Ète",
+      favorableForLabel = "Ó dára fún",
+      cautionLabel = "Ìkìlọ̀",
     )
     "zh" -> LocalizedStrings(
       languageCode = "zh",
@@ -1194,6 +1378,25 @@ object AppLocalization {
       aspectLabel = "相位",
       degreesLabel = "度数",
       cycleStartAnchorLabel = "周期起点",
+      searchAspectHint = "搜索相位、度数、编号、经章或尊名...",
+      inspectAnyLabel = "查看相位中心：",
+      resetToActiveLabel = "恢复当前活跃项",
+      noMatchingAspectsLabel = "未找到匹配的相位。",
+      clearSearchLabel = "清除",
+      searchingLocationsLabel = "正在搜索全球城市...",
+      worldwideResultsLabel = "全球实时结果",
+      noLocationsFoundLabel = "未找到匹配城市。",
+      onlineSearchOfflineHint = "在线搜索暂不可用，当前显示离线列表。",
+      allCountriesLabel = "全部",
+      decreaseFontSizeLabel = "减小阿拉伯语字号",
+      increaseFontSizeLabel = "增大阿拉伯语字号",
+      sacredHeaderDesc = "星象几何圣徽横幅",
+      loadSurahErrorLabel = "无法加载经章文本，请检查网络连接。",
+      emptySurahResponseLabel = "收到的经章内容为空。",
+      meaningLabel = "含义",
+      functionalityLabel = "功能与用途",
+      favorableForLabel = "适宜事项",
+      cautionLabel = "注意",
     )
     else -> LocalizedStrings(
       languageCode = "en",
@@ -1272,6 +1475,25 @@ object AppLocalization {
       aspectLabel = "Aspect",
       degreesLabel = "Degrees",
       cycleStartAnchorLabel = "Cycle Start",
+      searchAspectHint = "Search aspect, angle, #, Surah or Name...",
+      inspectAnyLabel = "Inspect aspects for:",
+      resetToActiveLabel = "Reset to active",
+      noMatchingAspectsLabel = "No matching aspects found.",
+      clearSearchLabel = "Clear",
+      searchingLocationsLabel = "Searching worldwide cities...",
+      worldwideResultsLabel = "Live worldwide results",
+      noLocationsFoundLabel = "No matching city found.",
+      onlineSearchOfflineHint = "Online search unavailable; showing offline catalog.",
+      allCountriesLabel = "All",
+      decreaseFontSizeLabel = "Decrease Arabic font size",
+      increaseFontSizeLabel = "Increase Arabic font size",
+      sacredHeaderDesc = "Celestial geometric sacred header",
+      loadSurahErrorLabel = "Unable to load Surah text. Check internet connection.",
+      emptySurahResponseLabel = "Empty Surah response received.",
+      meaningLabel = "Meaning",
+      functionalityLabel = "Functionality & Purpose",
+      favorableForLabel = "Favorable for",
+      cautionLabel = "Caution",
     )
   }
 

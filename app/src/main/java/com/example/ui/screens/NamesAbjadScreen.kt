@@ -66,13 +66,15 @@ fun NamesAbjadScreen(
   var searchQuery by rememberSaveable { mutableStateOf("") }
   var expandedNameNumber by rememberSaveable { mutableStateOf<Int?>(null) }
 
-  val filteredNames = remember(searchQuery) {
+  val filteredNames = remember(searchQuery, strings.languageCode) {
     val q = searchQuery.trim().lowercase()
     if (q.isEmpty()) AsmaUlHusnaCatalog.allNames
     else AsmaUlHusnaCatalog.allNames.filter {
       it.number.toString() == q ||
         it.transliteration.lowercase().contains(q) ||
         it.meaningEn.lowercase().contains(q) ||
+        it.meaningAr.contains(q) ||
+        strings.divineNameMeaning(it).lowercase().contains(q) ||
         it.arabic.contains(q) ||
         it.abjad.totalValue.toString() == q
     }
@@ -297,9 +299,10 @@ fun NamesAbjadScreen(
                           color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                          text = strings.divineNameSubline(name),
+                          text = "${strings.meaningLabel}: ${strings.divineNameMeaning(name)}",
                           style = MaterialTheme.typography.bodyMedium,
-                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                          fontWeight = FontWeight.Medium,
+                          color = MaterialTheme.colorScheme.secondary,
                         )
                         if (dailyWin != null) {
                           Text(

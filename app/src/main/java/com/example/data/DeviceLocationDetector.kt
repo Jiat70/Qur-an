@@ -22,6 +22,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import com.example.ui.TimeFormatting
 import java.time.ZoneId
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -57,13 +58,16 @@ class DeviceLocationDetector(private val context: Context) {
    * 3. HTTPS IP Geolocation fallback if GPS/Network location is disabled or unavailable
    * 4. Device TimeZone fallback if completely offline
    */
-  suspend fun detectCurrentLocation(allowNetworkFallbackIfNoPermission: Boolean = false): LocationDetectionResult =
+  suspend fun detectCurrentLocation(
+    allowNetworkFallbackIfNoPermission: Boolean = false,
+    languageCode: String = "en",
+  ): LocationDetectionResult =
     withContext(Dispatchers.IO) {
       if (hasLocationPermission()) {
         val rawLocation = fetchFusedLocation()
           ?: fetchPlatformActiveOrLastLocation()
         if (rawLocation != null) {
-          val resolved = resolveCityLocation(rawLocation.latitude, rawLocation.longitude)
+          val resolved = resolveCityLocation(rawLocation.latitude, rawLocation.longitude, languageCode)
           return@withContext LocationDetectionResult.Success(resolved)
         }
       } else if (!allowNetworkFallbackIfNoPermission) {
@@ -260,9 +264,13 @@ class DeviceLocationDetector(private val context: Context) {
     }
   }.getOrNull()
 
-  private suspend fun resolveCityLocation(latitude: Double, longitude: Double): CityLocation {
+  private suspend fun resolveCityLocation(
+    latitude: Double,
+    longitude: Double,
+    languageCode: String,
+  ): CityLocation {
     val tzId = ZoneId.systemDefault().id
-    val address = reverseGeocode(latitude, longitude)
+    val address = reverseGeocode(latitude, longitude, languageCode)
     val nearest = WorldLocationsCatalog.findNearestCity(latitude, longitude)
     if (address != null) {
       val cityName = address.locality
@@ -293,9 +301,13 @@ class DeviceLocationDetector(private val context: Context) {
   }
 
   @Suppress("DEPRECATION")
-  private suspend fun reverseGeocode(latitude: Double, longitude: Double): Address? {
+  private suspend fun reverseGeocode(
+    latitude: Double,
+    longitude: Double,
+    languageCode: String,
+  ): Address? {
     if (!Geocoder.isPresent()) return null
-    val geocoder = Geocoder(context, Locale.ENGLISH)
+    val geocoder = Geocoder(context, TimeFormatting.localeFor(languageCode))
 
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       withTimeoutOrNull(3_000L) {

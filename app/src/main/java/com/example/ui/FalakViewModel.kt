@@ -432,6 +432,10 @@ class FalakViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch { prefsRepo.setArabicFontSize(sizeSp) }
   }
 
+  fun setZoomScale(scale: Float) {
+    viewModelScope.launch { prefsRepo.setZoomScale(scale) }
+  }
+
   fun setDarkTheme(dark: Boolean) {
     viewModelScope.launch { prefsRepo.setDarkTheme(dark) }
   }

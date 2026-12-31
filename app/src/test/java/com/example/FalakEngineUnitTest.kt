@@ -349,7 +349,28 @@ class FalakEngineUnitTest {
       assertTrue("${lang.code} functionalityLabel blank", s.functionalityLabel.isNotBlank())
       assertTrue("${lang.code} favorableForLabel blank", s.favorableForLabel.isNotBlank())
       assertTrue("${lang.code} cautionLabel blank", s.cautionLabel.isNotBlank())
+      assertTrue("${lang.code} zoomInLabel blank", s.zoomInLabel.isNotBlank())
+      assertTrue("${lang.code} zoomOutLabel blank", s.zoomOutLabel.isNotBlank())
+      assertTrue("${lang.code} resetZoomLabel blank", s.resetZoomLabel.isNotBlank())
     }
+  }
+
+  @Test
+  fun zoomControlConfigClampsAndStepsCleanly() {
+    assertEquals("100%", com.example.ui.components.ZoomControlConfig.percentLabel(1.0f))
+    assertEquals(1.1f, com.example.ui.components.ZoomControlConfig.step(1.0f, 0.1f), 1e-4f)
+    assertEquals(0.9f, com.example.ui.components.ZoomControlConfig.step(1.0f, -0.1f), 1e-4f)
+    assertEquals(
+      com.example.ui.components.ZoomControlConfig.MAX_SCALE,
+      com.example.ui.components.ZoomControlConfig.step(1.8f, 0.2f),
+      1e-4f,
+    )
+    assertEquals(
+      com.example.ui.components.ZoomControlConfig.MIN_SCALE,
+      com.example.ui.components.ZoomControlConfig.step(0.8f, -0.2f),
+      1e-4f,
+    )
+    assertEquals("110%", com.example.ui.components.ZoomControlConfig.percentLabel(1.0999f))
   }
 
   @Test

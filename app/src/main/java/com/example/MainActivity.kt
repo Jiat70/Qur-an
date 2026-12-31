@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,9 +59,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,6 +77,7 @@ import com.example.ui.components.LanguagePickerSheet
 import com.example.ui.components.LocationPickerSheet
 import com.example.ui.components.SacredHeaderBanner
 import com.example.ui.components.UniversalControlBar
+import com.example.ui.components.ZoomControlBar
 import com.example.ui.screens.CosmosMansionsScreen
 import com.example.ui.screens.NamesAbjadScreen
 import com.example.ui.screens.SurahsScreen
@@ -151,6 +155,7 @@ class MainActivity : ComponentActivity() {
           onSelectCycleAnchor = viewModel::setCycleStartAnchor,
           onRequestLoadSurah = viewModel::ensureSurahLoaded,
           onChangeArabicFontSize = viewModel::setArabicFontSize,
+          onChangeZoomScale = viewModel::setZoomScale,
           onUpdateCustomAbjad = viewModel::updateCustomAbjadInput,
         )
       }
@@ -172,6 +177,7 @@ private fun SeawayFalakApp(
   onSelectCycleAnchor: (CycleStartAnchor) -> Unit,
   onRequestLoadSurah: (Int) -> Unit,
   onChangeArabicFontSize: (Float) -> Unit,
+  onChangeZoomScale: (Float) -> Unit,
   onUpdateCustomAbjad: (String) -> Unit,
 ) {
   var currentTab by rememberSaveable { mutableStateOf(AppTab.TODAY) }
@@ -289,79 +295,103 @@ private fun SeawayFalakApp(
             }
           }
 
-          Column(
+          val baseDensity = LocalDensity.current
+          val zoomedDensity = remember(baseDensity, state.settings.zoomScale) {
+            Density(
+              density = baseDensity.density,
+              fontScale = baseDensity.fontScale * state.settings.zoomScale,
+            )
+          }
+
+          Box(
             modifier = Modifier
               .weight(1f)
-              .fillMaxHeight()
-              .verticalScroll(rememberScrollState())
-              .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+              .fillMaxHeight(),
           ) {
-            Column(
-              modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 760.dp),
-              verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-              SacredHeaderBanner(contentDescription = strings.sacredHeaderDesc)
+            CompositionLocalProvider(LocalDensity provides zoomedDensity) {
+              Column(
+                modifier = Modifier
+                  .fillMaxSize()
+                  .verticalScroll(rememberScrollState())
+                  .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+              ) {
+                Column(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 760.dp),
+                  verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                  SacredHeaderBanner(contentDescription = strings.sacredHeaderDesc)
 
-              UniversalControlBar(
-                strings = strings,
-                languageCode = state.settings.languageCode,
-                location = state.selectedLocation,
-                isAutoLocation = state.settings.isAutoLocation,
-                isDetectingLocation = state.isDetectingLocation,
-                isLiveMode = state.isLiveMode,
-                activeInstantMillis = state.activeInstantMillis,
-                darkTheme = state.settings.darkTheme,
-                onOpenLanguagePicker = { showLanguageSheet = true },
-                onOpenLocationPicker = { showLocationSheet = true },
-                onOpenDateTimePicker = { showDateTimePicker = true },
-                onToggleTheme = onToggleTheme,
-              )
+                  UniversalControlBar(
+                    strings = strings,
+                    languageCode = state.settings.languageCode,
+                    location = state.selectedLocation,
+                    isAutoLocation = state.settings.isAutoLocation,
+                    isDetectingLocation = state.isDetectingLocation,
+                    isLiveMode = state.isLiveMode,
+                    activeInstantMillis = state.activeInstantMillis,
+                    darkTheme = state.settings.darkTheme,
+                    onOpenLanguagePicker = { showLanguageSheet = true },
+                    onOpenLocationPicker = { showLocationSheet = true },
+                    onOpenDateTimePicker = { showDateTimePicker = true },
+                    onToggleTheme = onToggleTheme,
+                  )
 
-              CycleAnchorSelectorBar(
-                strings = strings,
-                selectedAnchor = state.settings.cycleStartAnchor,
-                todaySunriseMillis = state.todaySolarSunriseMillis,
-                moonriseTiming = state.moonriseTiming,
-                zoneId = zoneId,
-                onSelectAnchor = onSelectCycleAnchor,
-              )
+                  CycleAnchorSelectorBar(
+                    strings = strings,
+                    selectedAnchor = state.settings.cycleStartAnchor,
+                    todaySunriseMillis = state.todaySolarSunriseMillis,
+                    moonriseTiming = state.moonriseTiming,
+                    zoneId = zoneId,
+                    onSelectAnchor = onSelectCycleAnchor,
+                  )
 
-              when (currentTab) {
-                AppTab.TODAY -> TodayDashboardScreen(
-                  state = state,
-                  strings = strings,
-                  zoneId = zoneId,
-                  onRequestLoadSurah = onRequestLoadSurah,
-                  onChangeArabicFontSize = onChangeArabicFontSize,
-                )
+                  when (currentTab) {
+                    AppTab.TODAY -> TodayDashboardScreen(
+                      state = state,
+                      strings = strings,
+                      zoneId = zoneId,
+                      onRequestLoadSurah = onRequestLoadSurah,
+                      onChangeArabicFontSize = onChangeArabicFontSize,
+                    )
 
-                AppTab.SURAHS -> SurahsScreen(
-                  state = state,
-                  strings = strings,
-                  zoneId = zoneId,
-                  onRequestLoadSurah = onRequestLoadSurah,
-                  onChangeArabicFontSize = onChangeArabicFontSize,
-                )
+                    AppTab.SURAHS -> SurahsScreen(
+                      state = state,
+                      strings = strings,
+                      zoneId = zoneId,
+                      onRequestLoadSurah = onRequestLoadSurah,
+                      onChangeArabicFontSize = onChangeArabicFontSize,
+                    )
 
-                AppTab.NAMES -> NamesAbjadScreen(
-                  state = state,
-                  strings = strings,
-                  zoneId = zoneId,
-                  onUpdateCustomAbjad = onUpdateCustomAbjad,
-                )
+                    AppTab.NAMES -> NamesAbjadScreen(
+                      state = state,
+                      strings = strings,
+                      zoneId = zoneId,
+                      onUpdateCustomAbjad = onUpdateCustomAbjad,
+                    )
 
-                AppTab.COSMOS -> CosmosMansionsScreen(
-                  state = state,
-                  strings = strings,
-                  zoneId = zoneId,
-                )
+                    AppTab.COSMOS -> CosmosMansionsScreen(
+                      state = state,
+                      strings = strings,
+                      zoneId = zoneId,
+                    )
+                  }
+
+                  Spacer(modifier = Modifier.height(80.dp))
+                }
               }
-
-              Spacer(modifier = Modifier.height(16.dp))
             }
+
+            ZoomControlBar(
+              zoomScale = state.settings.zoomScale,
+              strings = strings,
+              onZoomChange = onChangeZoomScale,
+              modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            )
           }
         }
       }

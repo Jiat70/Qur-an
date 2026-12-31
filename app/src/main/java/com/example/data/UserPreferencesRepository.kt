@@ -10,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.CycleStartAnchor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlin.math.roundToInt
 
 private val Context.dataStore by preferencesDataStore(name = "seaway_falak_prefs")
 
@@ -23,6 +24,7 @@ data class UserSettings(
   val timeZoneId: String? = null,
   val isAutoLocation: Boolean = true,
   val arabicFontSizeSp: Float = 26f,
+  val zoomScale: Float = 1.0f,
   val darkTheme: Boolean = true,
   val cycleStartAnchor: CycleStartAnchor = CycleStartAnchor.SUNRISE,
 )
@@ -38,6 +40,7 @@ class UserPreferencesRepository(private val context: Context) {
     val TIMEZONE_ID = stringPreferencesKey("timezone_id")
     val IS_AUTO_LOCATION = booleanPreferencesKey("is_auto_location")
     val ARABIC_FONT_SIZE = floatPreferencesKey("arabic_font_size")
+    val ZOOM_SCALE = floatPreferencesKey("zoom_scale")
     val DARK_THEME = booleanPreferencesKey("dark_theme")
     val CYCLE_START_ANCHOR = stringPreferencesKey("cycle_start_anchor")
   }
@@ -55,6 +58,7 @@ class UserPreferencesRepository(private val context: Context) {
       timeZoneId = prefs[Keys.TIMEZONE_ID],
       isAutoLocation = prefs[Keys.IS_AUTO_LOCATION] ?: true,
       arabicFontSizeSp = prefs[Keys.ARABIC_FONT_SIZE] ?: 26f,
+      zoomScale = (prefs[Keys.ZOOM_SCALE] ?: 1.0f).coerceIn(0.8f, 1.8f),
       darkTheme = prefs[Keys.DARK_THEME] ?: true,
       cycleStartAnchor = anchor,
     )
@@ -94,6 +98,11 @@ class UserPreferencesRepository(private val context: Context) {
 
   suspend fun setArabicFontSize(sizeSp: Float) {
     context.dataStore.edit { it[Keys.ARABIC_FONT_SIZE] = sizeSp.coerceIn(18f, 40f) }
+  }
+
+  suspend fun setZoomScale(scale: Float) {
+    val snapped = ((scale * 10f).roundToInt() / 10f).coerceIn(0.8f, 1.8f)
+    context.dataStore.edit { it[Keys.ZOOM_SCALE] = snapped }
   }
 
   suspend fun setDarkTheme(dark: Boolean) {

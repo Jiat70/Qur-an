@@ -110,6 +110,9 @@ data class LocalizedStrings(
   val functionalityLabel: String,
   val favorableForLabel: String,
   val cautionLabel: String,
+  val zoomInLabel: String,
+  val zoomOutLabel: String,
+  val resetZoomLabel: String,
 ) {
   fun revelationLabel(isMakki: Boolean): String = if (isMakki) makkiLabel else madaniLabel
 
@@ -621,6 +624,9 @@ object AppLocalization {
       functionalityLabel = "الوظيفة والخواص",
       favorableForLabel = "مناسب لـ",
       cautionLabel = "تنبيه",
+      zoomInLabel = "تكبير",
+      zoomOutLabel = "تصغير",
+      resetZoomLabel = "إعادة تعيين التكبير",
     )
     "fr" -> LocalizedStrings(
       languageCode = "fr",
@@ -718,6 +724,9 @@ object AppLocalization {
       functionalityLabel = "Fonction et usage",
       favorableForLabel = "Favorable pour",
       cautionLabel = "Prudence",
+      zoomInLabel = "Zoom avant",
+      zoomOutLabel = "Zoom arrière",
+      resetZoomLabel = "Réinitialiser le zoom",
     )
     "es" -> LocalizedStrings(
       languageCode = "es",
@@ -815,6 +824,9 @@ object AppLocalization {
       functionalityLabel = "Función y propósito",
       favorableForLabel = "Favorable para",
       cautionLabel = "Precaución",
+      zoomInLabel = "Acercar",
+      zoomOutLabel = "Alejar",
+      resetZoomLabel = "Restablecer zoom",
     )
     "tr" -> LocalizedStrings(
       languageCode = "tr",
@@ -912,6 +924,9 @@ object AppLocalization {
       functionalityLabel = "İşlev ve Amaç",
       favorableForLabel = "Uygun olduğu işler",
       cautionLabel = "Dikkat",
+      zoomInLabel = "Yakınlaştır",
+      zoomOutLabel = "Uzaklaştır",
+      resetZoomLabel = "Yakınlaştırmayı sıfırla",
     )
     "ms" -> LocalizedStrings(
       languageCode = "ms",
@@ -1009,6 +1024,9 @@ object AppLocalization {
       functionalityLabel = "Fungsi & Kegunaan",
       favorableForLabel = "Sesuai untuk",
       cautionLabel = "Peringatan",
+      zoomInLabel = "Zum masuk",
+      zoomOutLabel = "Zum keluar",
+      resetZoomLabel = "Tetap semula zum",
     )
     "ur" -> LocalizedStrings(
       languageCode = "ur",
@@ -1106,6 +1124,9 @@ object AppLocalization {
       functionalityLabel = "افادیت اور مقصد",
       favorableForLabel = "موزوں برائے",
       cautionLabel = "احتیاط",
+      zoomInLabel = "زوم ان",
+      zoomOutLabel = "زوم آؤٹ",
+      resetZoomLabel = "زوم ری سیٹ کریں",
     )
     "ha" -> LocalizedStrings(
       languageCode = "ha",
@@ -1203,6 +1224,9 @@ object AppLocalization {
       functionalityLabel = "Amfani da Ayyuka",
       favorableForLabel = "Ya dace da",
       cautionLabel = "Gargaɗi",
+      zoomInLabel = "Ƙara girma",
+      zoomOutLabel = "Rage girma",
+      resetZoomLabel = "Maida zuwa asali",
     )
     "yo" -> LocalizedStrings(
       languageCode = "yo",
@@ -1300,6 +1324,9 @@ object AppLocalization {
       functionalityLabel = "Iṣẹ́ àti Ète",
       favorableForLabel = "Ó dára fún",
       cautionLabel = "Ìkìlọ̀",
+      zoomInLabel = "Mú kó tóbi sí i",
+      zoomOutLabel = "Dín ìwọ̀n rẹ̀ kù",
+      resetZoomLabel = "Padà sí ìwọ̀n àtètèkọ́ṣe",
     )
     "zh" -> LocalizedStrings(
       languageCode = "zh",
@@ -1397,6 +1424,9 @@ object AppLocalization {
       functionalityLabel = "功能与用途",
       favorableForLabel = "适宜事项",
       cautionLabel = "注意",
+      zoomInLabel = "放大",
+      zoomOutLabel = "缩小",
+      resetZoomLabel = "重置缩放",
     )
     else -> LocalizedStrings(
       languageCode = "en",
@@ -1494,6 +1524,9 @@ object AppLocalization {
       functionalityLabel = "Functionality & Purpose",
       favorableForLabel = "Favorable for",
       cautionLabel = "Caution",
+      zoomInLabel = "Zoom in",
+      zoomOutLabel = "Zoom out",
+      resetZoomLabel = "Reset zoom",
     )
   }
 
